@@ -46,6 +46,14 @@ public class Emulator extends Thread implements Peripherals {
     this.running = true;
     try {
       while (running) {
+        if (cpu.isPaused()) {
+          sleep(5);
+          continue;
+        }
+        if (cpu.isBreakpointHit()) {
+          cpu.pause();
+          continue;
+        }
         cpu.fetchDecodeExecuteCycle();
         sleep(2);
       }

@@ -577,40 +577,96 @@ public class TestCPU {
   }
 
   @Test
-  @DisplayName("FX0A - waits for a key that arrives later")
-  public void testKeyPressIsAwaitedAndThenStoredInVXWithLateKey() throws Exception {
+  @DisplayName("FX0A - does not block while no key is pressed")
+  public void testKeyPressIsAwaitedAndThenStoredInVXWithoutBlocking() {
     this.pressedKey = 0x0;
-    Thread presser =
-        new Thread(
-            () -> {
-              try {
-                Thread.sleep(150);
-                this.pressedKey = 0x7;
-              } catch (InterruptedException e) {
-                e.printStackTrace();
-              }
-            });
-    presser.start();
     cpu.decode(0xF10A);
-    presser.join();
+    assertTrue(cpu.readInRegister(0x1) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x200);
+
+    this.pressedKey = 0x7;
+    cpu.decode(0xF10A);
     assertTrue(cpu.readInRegister(0x1) == 0x7);
     assertTrue(cpu.getProgramCounter() == 0x202);
   }
 
   @Test
-  @DisplayName("FX0A - an interrupted wait is retried until a key arrives")
-  public void testKeyPressIsAwaitedSurvivesInterruption() throws Exception {
-    this.pressedKey = 0x0;
-    Thread decoding = new Thread(() -> cpu.decode(0xF10A));
-    decoding.start();
-    Thread.sleep(100);
-    decoding.interrupt();
-    Thread.sleep(50);
-    this.pressedKey = 0x7;
-    decoding.join(2000);
-    assertTrue(!decoding.isAlive());
-    assertTrue(cpu.readInRegister(0x1) == 0x7);
+  @DisplayName("step() executes the instruction at the program counter")
+  public void stepExecutesInstructionAtProgramCounter() {
+    memory.write(0x200, 0x61);
+    memory.write(0x201, 0x10);
+    cpu.step();
+    assertTrue(cpu.readInRegister(0x1) == 0x10);
     assertTrue(cpu.getProgramCounter() == 0x202);
   }
 
+  @Test
+  @DisplayName("peekInstruction() describes the next instruction without executing it")
+  public void peekInstructionDoesNotExecute() {
+    memory.write(0x200, 0x61);
+    memory.write(0x201, 0x10);
+    Instruction instruction = cpu.peekInstruction();
+    assertTrue(instruction.opcode() == 0x6110);
+    assertTrue(cpu.getProgramCounter() == 0x200);
+    assertTrue(cpu.readInRegister(0x1) == 0x0);
+  }
+
+  @Test
+  @DisplayName("setProgramCounter() and setIndex() move the debugger cursors")
+  public void debuggerCanSetPcAndIndex() {
+    cpu.setProgramCounter(0x400);
+    assertTrue(cpu.getProgramCounter() == 0x400);
+    cpu.setIndex(0x123);
+    assertTrue(cpu.getIndex() == 0x123);
+  }
+
+  @Test
+  @DisplayName("readMemory()/writeMemory() expose memory without running code")
+  public void debuggerCanReadAndWriteMemory() {
+    cpu.writeMemory(0x300, 0xAB);
+    assertTrue(cpu.readMemory(0x300) == 0xAB);
+    assertTrue(cpu.readMemory(-1) == 0x0);
+    assertTrue(cpu.readMemory(0x1000) == 0x0);
+    cpu.writeMemory(0x1000, 0x01); // out-of-bounds writes are ignored
+    assertTrue(cpu.readMemory(0xFFF) == 0x0);
+  }
+
+  @Test
+  @DisplayName("getRegistersSnapshot() returns a defensive copy of the registers")
+  public void debuggerGetsRegisterSnapshot() {
+    cpu.writeInRegister(0x3, 0x2A);
+    int[] snapshot = cpu.getRegistersSnapshot();
+    assertTrue(snapshot[0x3] == 0x2A);
+    snapshot[0x3] = 0x00; // mutating the copy must not affect the CPU
+    assertTrue(cpu.readInRegister(0x3) == 0x2A);
+  }
+
+  @Test
+  @DisplayName("breakpoints are matched against the program counter")
+  public void debuggerBreakpoints() {
+    cpu.setProgramCounter(0x300);
+    assertTrue(!cpu.isBreakpointHit());
+    cpu.addBreakpoint(0x300);
+    assertTrue(cpu.isBreakpointHit());
+    cpu.setProgramCounter(0x400);
+    assertTrue(!cpu.isBreakpointHit());
+    cpu.addBreakpoint(0x500);
+    assertTrue(cpu.hasBreakpoint(0x500));
+    cpu.removeBreakpoint(0x300);
+    cpu.setProgramCounter(0x300);
+    assertTrue(!cpu.isBreakpointHit());
+    cpu.addBreakpoint(0x300);
+    cpu.clearBreakpoints();
+    assertTrue(!cpu.hasBreakpoint(0x300));
+  }
+
+  @Test
+  @DisplayName("pause()/resume()/isPaused() control the debugger state")
+  public void debuggerPauseAndResume() {
+    assertTrue(!cpu.isPaused());
+    cpu.pause();
+    assertTrue(cpu.isPaused());
+    cpu.resume();
+    assertTrue(!cpu.isPaused());
+  }
 }

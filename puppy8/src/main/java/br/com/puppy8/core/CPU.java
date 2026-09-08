@@ -2,7 +2,9 @@ package br.com.puppy8.core;
 
 import br.com.puppy8.peripherals.Peripherals;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Random;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -63,8 +65,65 @@ public class CPU {
   private long nextTimer;
   private int[] registers;
 
+  private final Set<Integer> breakpoints = new HashSet<>();
+  private volatile boolean paused;
+
   public int getProgramCounter() {
     return programCounter;
+  }
+
+  public void setProgramCounter(int address) {
+    this.programCounter = address;
+  }
+
+  public void setIndex(int value) {
+    this.index = value;
+  }
+
+  public int[] getRegistersSnapshot() {
+    return registers.clone();
+  }
+
+  public int readMemory(int address) {
+    if (address < 0 || address >= memory.size()) return 0;
+    return memory.read(address);
+  }
+
+  public void writeMemory(int address, int value) {
+    if (address < 0 || address >= memory.size()) return;
+    memory.write(address, value);
+  }
+
+  public void addBreakpoint(int address) {
+    breakpoints.add(address);
+  }
+
+  public void removeBreakpoint(int address) {
+    breakpoints.remove(address);
+  }
+
+  public void clearBreakpoints() {
+    breakpoints.clear();
+  }
+
+  public boolean hasBreakpoint(int address) {
+    return breakpoints.contains(address);
+  }
+
+  public boolean isBreakpointHit() {
+    return breakpoints.contains(this.programCounter);
+  }
+
+  public void pause() {
+    this.paused = true;
+  }
+
+  public void resume() {
+    this.paused = false;
+  }
+
+  public boolean isPaused() {
+    return this.paused;
   }
 
   public Stack getStack() {
@@ -122,8 +181,8 @@ public class CPU {
   }
 
   public void fetchDecodeExecuteCycle() {
-    int adress = this.programCounter;
-    int instruction = ((memory.read(adress) << 8) | memory.read(adress + 1));
+    int address = this.programCounter;
+    int instruction = ((memory.read(address) << 8) | memory.read(address + 1));
 
     long time = System.currentTimeMillis();
 
@@ -149,8 +208,23 @@ public class CPU {
     }
   }
 
-  public void decode(int opcode) {
+  private int readWord(int address) {
+    return ((memory.read(address) << 8) | memory.read(address + 1));
+  }
 
+  public void step() {
+    execute(readWord(this.programCounter));
+  }
+
+  public Instruction peekInstruction() {
+    return Instruction.decode(readWord(this.programCounter));
+  }
+
+  public void decode(int opcode) {
+    execute(opcode);
+  }
+
+  private void execute(int opcode) {
     this.opcode = opcode;
 
     switch (this.opcode & 0xF000) {
@@ -583,13 +657,10 @@ public class CPU {
     int registerPosition = (this.opcode & 0x0F00) >> 8;
     int currentKey = this.peripherals.getKeyPressed();
 
-    while (currentKey == 0) {
-      try {
-        Thread.sleep(300);
-        currentKey = this.peripherals.getKeyPressed();
-      } catch (InterruptedException e) {
-        e.printStackTrace();
-      }
+    // Non-blocking wait: when no key is pressed the program counter is left
+    // unchanged, so the same instruction is retried on the next cycle.
+    if (currentKey == 0) {
+      return;
     }
 
     writeInRegister(registerPosition, currentKey);

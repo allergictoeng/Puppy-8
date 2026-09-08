@@ -41,5 +41,4 @@ public class TestMemory {
   public void printFullMemoryOutput() {
     memory.printFullMemory();
   }
-
 }
