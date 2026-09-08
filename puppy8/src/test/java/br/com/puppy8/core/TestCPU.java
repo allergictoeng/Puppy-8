@@ -2,630 +2,632 @@ package br.com.puppy8.core;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import br.com.puppy8.peripherals.Peripherals;
+import br.com.puppy8.peripherals.Screen;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-
-import br.com.puppy8.peripherals.Peripherals;
-import br.com.puppy8.peripherals.Screen;
-
 public class TestCPU {
-	
-	private Memory memory;
-	private CPU cpu;
-	private Peripherals peripherals;
-	private volatile int pressedKey;
-	private boolean soundStarted;
-	private boolean soundStopped;
-	
-	@BeforeEach
-	public void create() {
-		memory = new Memory(Memory.SIZE_4096);
-		peripherals = new Peripherals() {
-			private final Screen screen = new Screen(Screen.SCREEN_SIZE);
 
-			@Override
-			public void repaintScreen() {
-			}
+  private Memory memory;
+  private CPU cpu;
+  private Peripherals peripherals;
+  private volatile int pressedKey;
+  private boolean soundStarted;
+  private boolean soundStopped;
 
-			@Override
-			public void clearScreen() {
-				screen.clearScreen();
-			}
+  @BeforeEach
+  public void create() {
+    memory = new Memory(Memory.SIZE_4096);
+    peripherals =
+        new Peripherals() {
+          private final Screen screen = new Screen(Screen.SCREEN_SIZE);
 
-			@Override
-			public int readPixelValue(int indexLocal) {
-				return screen.readPixelValue(indexLocal);
-			}
+          @Override
+          public void repaintScreen() {}
 
-			@Override
-			public void writePixelValue(int indexLocal, int value) {
-				screen.writePixelValue(indexLocal, value);
-			}
+          @Override
+          public void clearScreen() {
+            screen.clearScreen();
+          }
 
-			@Override
-			public void playSound() {
-				soundStarted = true;
-			}
+          @Override
+          public int readPixelValue(int indexLocal) {
+            return screen.readPixelValue(indexLocal);
+          }
 
-			@Override
-			public void stopSound() {
-				soundStopped = true;
-			}
+          @Override
+          public void writePixelValue(int indexLocal, int value) {
+            screen.writePixelValue(indexLocal, value);
+          }
 
-			@Override
-			public int getKeyPressed() {
-				return pressedKey;
-			}
-		};
-		cpu = new CPU(memory, peripherals);
-	}
-	
-	@Test
-	@DisplayName("00E0 - clear the screen")
-	public void testClearScreen() {
-		peripherals.writePixelValue(100, 0x2);
-		cpu.decode(0x00E0);
-		assertTrue(peripherals.readPixelValue(100) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("00EE - return from a subroutine")
-	public void testReturnFromASubroutine() {
-		cpu.decode(0x2EEE);
-		assertTrue(cpu.getProgramCounter() == 0xEEE);
-		cpu.decode(0x00EE);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("Write and read a V register")
-	public void testWriteAndReadRegisters() {
-		cpu.writeInRegister(0x01, 0x3c);
-		assertTrue(cpu.readInRegister(0x01) == 0x3c);
-	}
-	
-	@Test
-	@DisplayName("1NNN - jump to address NNN")
-	public void testJumpsToAddressNNN() {
-		cpu.decode(0x1EEE);
-		assertTrue(cpu.getProgramCounter() == 0xEEE);		
-	}
-	
-	@Test
-	@DisplayName("2NNN - call subroutine at address NNN")
-	public void testCallsSubroutineAt() {
-		cpu.decode(0x2EEE);
-		assertTrue(cpu.getStack().stackSize() == 1);
-		assertTrue(cpu.getProgramCounter() == 0xEEE);
-	}
+          @Override
+          public void playSound() {
+            soundStarted = true;
+          }
 
-	@Test
-	@DisplayName("3XNN - skip next if VX equals NN")
-	public void testSkipsNextInstrIfVXEqualsNN() {
-		cpu.decode(0x3127);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-		
-		cpu.decode(0x3230);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-		
-		cpu.decode(0x3055);
-		assertTrue(cpu.getProgramCounter() == 0x206);
-	}
-	
-	@Test
-	@DisplayName("4XNN - skip next if VX differs from NN")
-	public void testSkipsNextInstrIfVXDoesnEqualNN() {
-		cpu.decode(0x4127);
-		assertTrue(cpu.getProgramCounter() != 0x202);
-		
-		cpu.decode(0x4230);
-		assertTrue(cpu.getProgramCounter() != 0x204);
-		
-		cpu.decode(0x4055);
-		assertTrue(cpu.getProgramCounter() != 0x206);
-	}
-	
-	@Test
-	@DisplayName("5XY0 - skip next if VX equals VY")
-	public void testSkipsNextInstrIfVXEqualsVY() {
-		cpu.writeInRegister(0, 0x30);
-		cpu.writeInRegister(1, 0x30);
-		cpu.decode(0x5010);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-		
-		cpu.writeInRegister(0, 0x41);
-		cpu.writeInRegister(1, 0x20);
-		cpu.decode(0x5010);
-		assertTrue(cpu.getProgramCounter() == 0x206);
-	}
-	
-	@Test
-	@DisplayName("6XNN - set VX to NN")
-	public void testSetsVXToNN() {
-		cpu.decode(0x6110);
-		assertTrue(cpu.readInRegister(1) == 0x10);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("7XNN - add NN to VX")
-	public void testAddsNNToVX() {
-		cpu.writeInRegister(1, 0x10);
-		cpu.decode(0x7110);
-		assertTrue(cpu.readInRegister(1) == 0x20);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY0 - set VX to the value of VY")
-	public void testSetsVXToTheValueOfVY() {
-		cpu.writeInRegister(2, 0x10);
-		cpu.decode(0x8120);
-		assertTrue(cpu.readInRegister(1) == 0x10);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY1 - VX = VX OR VY")
-	public void testBitwiseOR() {
-		cpu.writeInRegister(1, 0x10);
-		cpu.writeInRegister(2, 0x11);
-		cpu.decode(0x8121);
-		assertTrue(cpu.readInRegister(1) == 0x11);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY2 - VX = VX AND VY")
-	public void testBitwiseAND() {
-		cpu.writeInRegister(1, 0x10);
-		cpu.writeInRegister(2, 0x11);
-		cpu.decode(0x8122);
-		assertTrue(cpu.readInRegister(1) == 0x10);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY3 - VX = VX XOR VY")
-	public void testBitwiseXOR() {
-		cpu.writeInRegister(1, 0x10);
-		cpu.writeInRegister(2, 0x11);
-		cpu.decode(0x8123);
-		assertTrue(cpu.readInRegister(1) == 0x1);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY4 - add VY to VX (sets carry flag)")
-	public void testAddsVYToVXWithCarry() {
-		cpu.writeInRegister(1, 0x10);
-		cpu.writeInRegister(2, 0x11);
-		cpu.decode(0x8124);
-		assertTrue(cpu.readInRegister(0x1) == 0x21);
-		assertTrue(cpu.readInRegister(0xF) == 0x1);
-		assertTrue(cpu.getProgramCounter() == 0x202);		
-	}
-	
-	@Test
-	@DisplayName("8XY4 - add VY to VX (no carry flag)")
-	public void testAddsVYToVXWithoutCarry() {
-		cpu.writeInRegister(1, 0x5);
-		cpu.writeInRegister(2, 0x7);
-		cpu.decode(0x8124);
-		assertTrue(cpu.readInRegister(0x1) == 0xC);
-		assertTrue(cpu.readInRegister(0xF) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x202);		
-	}
-	
-	@Test
-	@DisplayName("8XY5 - VX = VX minus VY (sets borrow flag)")
-	public void testSubtracVYFromVXTheresABorrow() {
-		cpu.writeInRegister(1, 0x5);
-		cpu.writeInRegister(2, 0xA);
-		cpu.decode(0x8125);
-		assertTrue(cpu.readInRegister(0x1) == 0xFB);
-		assertTrue(cpu.readInRegister(0xF) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY5 - VX = VX minus VY (no borrow flag)")
-	public void testSubtracVYFromVXIsntABorrow() {
-		cpu.writeInRegister(1, 0xA);
-		cpu.writeInRegister(2, 0x5);
-		cpu.decode(0x8125);
-		assertTrue(cpu.readInRegister(0x1) == 0x5);
-		assertTrue(cpu.readInRegister(0xF) == 0x1);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+          @Override
+          public void stopSound() {
+            soundStopped = true;
+          }
 
-	@Test
-	@DisplayName("8XY6 - shift VX one bit to the right")
-	public void testShiftsVXToTheRightBy1() {
-		cpu.writeInRegister(1, 0x17);
-		cpu.decode(0x8106);
-		assertTrue(cpu.readInRegister(0x1) == 0xB);
-		assertTrue(cpu.readInRegister(0xF) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY7 - VX = VY minus VX (sets borrow flag)")
-	public void testSetsVXToVYMinusVXTheresABorrow(){
-		cpu.writeInRegister(1, 0x5);
-		cpu.writeInRegister(2, 0xF);
-		cpu.decode(0x8127);
-		assertTrue(cpu.readInRegister(0x1) == 0xA);
-		assertTrue(cpu.readInRegister(0xF) == 0x1);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY7 - VX = VY minus VX (no borrow flag)")
-	public void testSetsVXToVYMinusVXIsntABorrow(){
-		cpu.writeInRegister(1, 0xF);
-		cpu.writeInRegister(2, 0xA);
-		cpu.decode(0x8127);
-		assertTrue(cpu.readInRegister(0x1) == 0xFB);
-		assertTrue(cpu.readInRegister(0xF) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+          @Override
+          public int getKeyPressed() {
+            return pressedKey;
+          }
+        };
+    cpu = new CPU(memory, peripherals);
+  }
 
-	@Test
-	@DisplayName("8XYE - shift VX one bit to the left")
-	public void testShiftsVXtoTheLeftBy1() {
-		cpu.writeInRegister(1, 0x17);
-		cpu.decode(0x810E);
-		assertTrue(cpu.readInRegister(0x1) == 0x2E);
-		assertTrue(cpu.readInRegister(0xF) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test 
-	@DisplayName("9XY0 - skip next if VX differs from VY")
-	public void testSkipsNextInstructionIfVXdoesnEqualVY() {
-		cpu.writeInRegister(1, 0x10);
-		cpu.writeInRegister(2, 0x11);
-		cpu.decode(0x9120);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
-	
-	@Test
-	@DisplayName("ANNN - set I to address NNN")
-	public void testSetsItoAddressNNN() {
-		cpu.decode(0xAFF0);
-		assertTrue(cpu.getIndex() == 0xFF0);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("BNNN - jump to address NNN + V0")
-	public void testJumpsAddressNNNPlusV0() {
-		cpu.decode(0xA010);
-		cpu.decode(0xB110);
-		assertTrue(cpu.getIndex() == 0x010);
-		assertTrue(cpu.getProgramCounter() == 0x120);
-	}
-	
-	@Test
-	@DisplayName("CXNN - VX = random number AND NN")
-	public void testSetsVXResultOfABitwiseAndOperationOnARandomNumber() {
-		cpu.decode(0xC111);
-		int register = cpu.readInRegister(0x1);
-		assertTrue((register >= 0x000) && (register <= 0x100));
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
-	
-	@Test
-	@DisplayName("8XY6 - store the shifted-out bit in VF")
-	public void testShiftsVXToTheRightBy1SetsVFWhenBitShiftedOut() {
-		cpu.writeInRegister(1, 0x11);
-		cpu.decode(0x8106);
-		assertTrue(cpu.readInRegister(0x1) == 0x8);
-		assertTrue(cpu.readInRegister(0xF) == 0x1);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("00E0 - clear the screen")
+  public void testClearScreen() {
+    peripherals.writePixelValue(100, 0x2);
+    cpu.decode(0x00E0);
+    assertTrue(peripherals.readPixelValue(100) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("8XYE - store the shifted-out bit in VF")
-	public void testShiftsVXtoTheLeftBy1SetsVFWhenBitShiftedOut() {
-		cpu.writeInRegister(1, 0x01);
-		cpu.decode(0x810E);
-		assertTrue(cpu.readInRegister(0x1) == 0x2);
-		assertTrue(cpu.readInRegister(0xF) == 0x1);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("00EE - return from a subroutine")
+  public void testReturnFromASubroutine() {
+    cpu.decode(0x2EEE);
+    assertTrue(cpu.getProgramCounter() == 0xEEE);
+    cpu.decode(0x00EE);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("DXYN - draw an N-byte sprite at (VX, VY)")
-	public void testDrawsASprite() {
-		cpu.decode(0xA300);
-		memory.write(0x300, 0xF0);
-		memory.write(0x301, 0x90);
+  @Test
+  @DisplayName("Write and read a V register")
+  public void testWriteAndReadRegisters() {
+    cpu.writeInRegister(0x01, 0x3c);
+    assertTrue(cpu.readInRegister(0x01) == 0x3c);
+  }
 
-		cpu.writeInRegister(0x0, 0x2);
-		cpu.writeInRegister(0x1, 0x3);
-		cpu.decode(0xD012);
+  @Test
+  @DisplayName("1NNN - jump to address NNN")
+  public void testJumpsToAddressNNN() {
+    cpu.decode(0x1EEE);
+    assertTrue(cpu.getProgramCounter() == 0xEEE);
+  }
 
-		assertTrue(cpu.readInRegister(0xF) == 0x0);
-		assertTrue(peripherals.readPixelValue(194) == 0x1);
-		assertTrue(peripherals.readPixelValue(192) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x204);
+  @Test
+  @DisplayName("2NNN - call subroutine at address NNN")
+  public void testCallsSubroutineAt() {
+    cpu.decode(0x2EEE);
+    assertTrue(cpu.getStack().stackSize() == 1);
+    assertTrue(cpu.getProgramCounter() == 0xEEE);
+  }
 
-		cpu.decode(0xD012);
+  @Test
+  @DisplayName("3XNN - skip next if VX equals NN")
+  public void testSkipsNextInstrIfVXEqualsNN() {
+    cpu.decode(0x3127);
+    assertTrue(cpu.getProgramCounter() == 0x202);
 
-		assertTrue(cpu.readInRegister(0xF) == 0x1);
-		assertTrue(peripherals.readPixelValue(194) == 0x0);
-		assertTrue(cpu.getProgramCounter() == 0x206);
-	}
+    cpu.decode(0x3230);
+    assertTrue(cpu.getProgramCounter() == 0x204);
 
-	@Test
-	@DisplayName("EX9E - skip next if the key in VX is pressed")
-	public void testSkipsTheNextInstructionIfTheKeyStoredInVXIsPressed() {
-		cpu.writeInRegister(0x1, 0x5);
-		this.pressedKey = 0x5;
-		cpu.decode(0xE19E);
-		assertTrue(cpu.getProgramCounter() == 0x204);
+    cpu.decode(0x3055);
+    assertTrue(cpu.getProgramCounter() == 0x206);
+  }
 
-		this.pressedKey = 0x0;
-		cpu.decode(0xE19E);
-		assertTrue(cpu.getProgramCounter() == 0x206);
-	}
+  @Test
+  @DisplayName("4XNN - skip next if VX differs from NN")
+  public void testSkipsNextInstrIfVXDoesnEqualNN() {
+    cpu.decode(0x4127);
+    assertTrue(cpu.getProgramCounter() != 0x202);
 
-	@Test
-	@DisplayName("EXA1 - skip next if the key in VX is not pressed")
-	public void testSkipsTheNextInstructionIfTheKeyStoredInVXisNPressed() {
-		cpu.writeInRegister(0x1, 0x5);
-		this.pressedKey = 0x3;
-		cpu.decode(0xE1A1);
-		assertTrue(cpu.getProgramCounter() == 0x204);
+    cpu.decode(0x4230);
+    assertTrue(cpu.getProgramCounter() != 0x204);
 
-		this.pressedKey = 0x5;
-		cpu.decode(0xE1A1);
-		assertTrue(cpu.getProgramCounter() == 0x206);
-	}
+    cpu.decode(0x4055);
+    assertTrue(cpu.getProgramCounter() != 0x206);
+  }
 
-	@Test
-	@DisplayName("FX07 - set VX to the delay timer value")
-	public void testSetsVXToTheValueOfTheDelayTimer() {
-		cpu.writeInRegister(0x2, 0x1E);
-		cpu.decode(0xF215);
-		cpu.decode(0xF107);
-		assertTrue(cpu.readInRegister(0x1) == 0x1E);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
+  @Test
+  @DisplayName("5XY0 - skip next if VX equals VY")
+  public void testSkipsNextInstrIfVXEqualsVY() {
+    cpu.writeInRegister(0, 0x30);
+    cpu.writeInRegister(1, 0x30);
+    cpu.decode(0x5010);
+    assertTrue(cpu.getProgramCounter() == 0x204);
 
-	@Test
-	@DisplayName("FX15 - set the delay timer to VX")
-	public void testSetsTheDelayTimerToVX() {
-		cpu.writeInRegister(0x3, 0x3C);
-		cpu.decode(0xF315);
-		cpu.decode(0xF107);
-		assertTrue(cpu.readInRegister(0x1) == 0x3C);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
+    cpu.writeInRegister(0, 0x41);
+    cpu.writeInRegister(1, 0x20);
+    cpu.decode(0x5010);
+    assertTrue(cpu.getProgramCounter() == 0x206);
+  }
 
-	@Test
-	@DisplayName("FX18 - set the sound timer to VX")
-	public void testSetsTheSoundTimerToVX() {
-		cpu.writeInRegister(0x1, 0x0F);
-		cpu.decode(0xF118);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("6XNN - set VX to NN")
+  public void testSetsVXToNN() {
+    cpu.decode(0x6110);
+    assertTrue(cpu.readInRegister(1) == 0x10);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX1E - add VX to I")
-	public void testAddsVXToI() {
-		cpu.decode(0xA010);
-		cpu.writeInRegister(0x3, 0x05);
-		cpu.decode(0xF31E);
-		assertTrue(cpu.getIndex() == 0x015);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
+  @Test
+  @DisplayName("7XNN - add NN to VX")
+  public void testAddsNNToVX() {
+    cpu.writeInRegister(1, 0x10);
+    cpu.decode(0x7110);
+    assertTrue(cpu.readInRegister(1) == 0x20);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX29 - set I to the font sprite address of the digit in VX")
-	public void testSetsIToTheLocationOfTheSpriteForTheCharacterInVX() {
-		cpu.writeInRegister(0x4, 0x0B);
-		cpu.decode(0xF429);
-		assertTrue(cpu.getIndex() == 0x087);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("8XY0 - set VX to the value of VY")
+  public void testSetsVXToTheValueOfVY() {
+    cpu.writeInRegister(2, 0x10);
+    cpu.decode(0x8120);
+    assertTrue(cpu.readInRegister(1) == 0x10);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX33 - store the BCD of VX at I")
-	public void testStoresTheBinaryCodedDecimalRepresentationOfVX() {
-		cpu.decode(0xA300);
-		cpu.writeInRegister(0x3, 0x7B);
-		cpu.decode(0xF333);
-		assertTrue(memory.read(0x300) == 0x1);
-		assertTrue(memory.read(0x301) == 0x2);
-		assertTrue(memory.read(0x302) == 0x3);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
+  @Test
+  @DisplayName("8XY1 - VX = VX OR VY")
+  public void testBitwiseOR() {
+    cpu.writeInRegister(1, 0x10);
+    cpu.writeInRegister(2, 0x11);
+    cpu.decode(0x8121);
+    assertTrue(cpu.readInRegister(1) == 0x11);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX55 - store registers V0..VX at address I")
-	public void testStoresV0ToVXInMemoryStartingAtAddressI() {
-		cpu.writeInRegister(0x0, 0x0A);
-		cpu.writeInRegister(0x1, 0x0B);
-		cpu.writeInRegister(0x2, 0x0C);
-		cpu.decode(0xA400);
-		cpu.decode(0xF255);
-		assertTrue(memory.read(0x400) == 0x0A);
-		assertTrue(memory.read(0x401) == 0x0B);
-		assertTrue(memory.read(0x402) == 0x0C);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
+  @Test
+  @DisplayName("8XY2 - VX = VX AND VY")
+  public void testBitwiseAND() {
+    cpu.writeInRegister(1, 0x10);
+    cpu.writeInRegister(2, 0x11);
+    cpu.decode(0x8122);
+    assertTrue(cpu.readInRegister(1) == 0x10);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX65 - load registers V0..VX from address I")
-	public void testFillsV0ToVXWithValuesFromMemoryStartingAtAddressI() {
-		memory.write(0x500, 0x0D);
-		memory.write(0x501, 0x0E);
-		memory.write(0x502, 0x0F);
-		cpu.decode(0xA500);
-		cpu.decode(0xF265);
-		assertTrue(cpu.readInRegister(0x0) == 0x0D);
-		assertTrue(cpu.readInRegister(0x1) == 0x0E);
-		assertTrue(cpu.readInRegister(0x2) == 0x0F);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
+  @Test
+  @DisplayName("8XY3 - VX = VX XOR VY")
+  public void testBitwiseXOR() {
+    cpu.writeInRegister(1, 0x10);
+    cpu.writeInRegister(2, 0x11);
+    cpu.decode(0x8123);
+    assertTrue(cpu.readInRegister(1) == 0x1);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("Fetch, decode and execute one full instruction")
-	public void testFetchDecodeExecuteCycle() {
-		memory.write(0x200, 0x61);
-		memory.write(0x201, 0x10);
-		cpu.fetchDecodeExecuteCycle();
-		assertTrue(cpu.readInRegister(0x1) == 0x10);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("8XY4 - add VY to VX (sets carry flag)")
+  public void testAddsVYToVXWithCarry() {
+    cpu.writeInRegister(1, 0x10);
+    cpu.writeInRegister(2, 0x11);
+    cpu.decode(0x8124);
+    assertTrue(cpu.readInRegister(0x1) == 0x21);
+    assertTrue(cpu.readInRegister(0xF) == 0x1);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX0A - wait for a key press and store it in VX")
-	public void testKeyPressIsAwaitedAndThenStoredInVX() {
-		this.pressedKey = 0x7;
-		cpu.decode(0xF10A);
-		assertTrue(cpu.readInRegister(0x1) == 0x7);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("8XY4 - add VY to VX (no carry flag)")
+  public void testAddsVYToVXWithoutCarry() {
+    cpu.writeInRegister(1, 0x5);
+    cpu.writeInRegister(2, 0x7);
+    cpu.decode(0x8124);
+    assertTrue(cpu.readInRegister(0x1) == 0xC);
+    assertTrue(cpu.readInRegister(0xF) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("printRegisters() writes the registers to stdout")
-	public void printRegistersOutput() {
-		assertTrue(captureStdout(() -> cpu.printRegisters())
-				.contains("[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]"));
-	}
+  @Test
+  @DisplayName("8XY5 - VX = VX minus VY (sets borrow flag)")
+  public void testSubtracVYFromVXTheresABorrow() {
+    cpu.writeInRegister(1, 0x5);
+    cpu.writeInRegister(2, 0xA);
+    cpu.decode(0x8125);
+    assertTrue(cpu.readInRegister(0x1) == 0xFB);
+    assertTrue(cpu.readInRegister(0xF) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("printPC() writes the program counter to stdout")
-	public void printPCOutput() {
-		assertTrue(captureStdout(() -> cpu.printPC()).contains("pc: 512"));
-	}
+  @Test
+  @DisplayName("8XY5 - VX = VX minus VY (no borrow flag)")
+  public void testSubtracVYFromVXIsntABorrow() {
+    cpu.writeInRegister(1, 0xA);
+    cpu.writeInRegister(2, 0x5);
+    cpu.decode(0x8125);
+    assertTrue(cpu.readInRegister(0x1) == 0x5);
+    assertTrue(cpu.readInRegister(0xF) == 0x1);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("printIndex() writes the index register to stdout")
-	public void printIndexOutput() {
-		assertTrue(captureStdout(() -> cpu.printIndex()).contains("Index: 0"));
-	}
+  @Test
+  @DisplayName("8XY6 - shift VX one bit to the right")
+  public void testShiftsVXToTheRightBy1() {
+    cpu.writeInRegister(1, 0x17);
+    cpu.decode(0x8106);
+    assertTrue(cpu.readInRegister(0x1) == 0xB);
+    assertTrue(cpu.readInRegister(0xF) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("printStack() writes the stack contents to stdout")
-	public void printStackOutput() {
-		assertTrue(captureStdout(() -> cpu.printStack())
-				.contains("[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]"));
-	}
+  @Test
+  @DisplayName("8XY7 - VX = VY minus VX (sets borrow flag)")
+  public void testSetsVXToVYMinusVXTheresABorrow() {
+    cpu.writeInRegister(1, 0x5);
+    cpu.writeInRegister(2, 0xF);
+    cpu.decode(0x8127);
+    assertTrue(cpu.readInRegister(0x1) == 0xA);
+    assertTrue(cpu.readInRegister(0xF) == 0x1);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("printFullMemory() writes the memory contents to stdout")
-	public void printFullMemoryOutput() {
-		assertTrue(captureStdout(() -> cpu.printFullMemory()).contains("[0, 0, 0,"));
-	}
+  @Test
+  @DisplayName("8XY7 - VX = VY minus VX (no borrow flag)")
+  public void testSetsVXToVYMinusVXIsntABorrow() {
+    cpu.writeInRegister(1, 0xF);
+    cpu.writeInRegister(2, 0xA);
+    cpu.decode(0x8127);
+    assertTrue(cpu.readInRegister(0x1) == 0xFB);
+    assertTrue(cpu.readInRegister(0xF) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@ParameterizedTest
-	@ValueSource(ints = {0x27, 0x30, 0x55})
-	@DisplayName("3XNN - skips the next instruction when VX equals NN")
-	public void skipsNextWhenVXEqualsNN(int nn) {
-		cpu.writeInRegister(0x1, nn);
-		cpu.decode(0x3100 | nn);
-		assertTrue(cpu.getProgramCounter() == 0x204);
-	}
+  @Test
+  @DisplayName("8XYE - shift VX one bit to the left")
+  public void testShiftsVXtoTheLeftBy1() {
+    cpu.writeInRegister(1, 0x17);
+    cpu.decode(0x810E);
+    assertTrue(cpu.readInRegister(0x1) == 0x2E);
+    assertTrue(cpu.readInRegister(0xF) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@ParameterizedTest
-	@ValueSource(ints = {0x27, 0x30, 0x55})
-	@DisplayName("4XNN - does not skip when VX equals NN")
-	public void doesNotSkipWhenVXEqualsNN(int nn) {
-		cpu.writeInRegister(0x1, nn);
-		cpu.decode(0x4100 | nn);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("9XY0 - skip next if VX differs from VY")
+  public void testSkipsNextInstructionIfVXdoesnEqualVY() {
+    cpu.writeInRegister(1, 0x10);
+    cpu.writeInRegister(2, 0x11);
+    cpu.decode(0x9120);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
 
-	@ParameterizedTest
-	@ValueSource(ints = {0x10, 0x55, 0xFF})
-	@DisplayName("9XY0 - does not skip when VX equals VY")
-	public void doesNotSkipWhenVXEqualsVY(int value) {
-		cpu.writeInRegister(0x1, value);
-		cpu.writeInRegister(0x2, value);
-		cpu.decode(0x9120);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("ANNN - set I to address NNN")
+  public void testSetsItoAddressNNN() {
+    cpu.decode(0xAFF0);
+    assertTrue(cpu.getIndex() == 0xFF0);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX15/FX07 - the delay timer ticks down once per fetch cycle")
-	public void testDelayTimerDecrementsOncePerCycle() {
-		cpu.writeInRegister(0x1, 0x02);
-		cpu.decode(0xF115);
-		memory.write(0x202, 0x00);
-		memory.write(0x203, 0x00);
-		cpu.fetchDecodeExecuteCycle();
-		cpu.decode(0xF007);
-		assertTrue(cpu.readInRegister(0x0) == 0x1);
-	}
+  @Test
+  @DisplayName("BNNN - jump to address NNN + V0")
+  public void testJumpsAddressNNNPlusV0() {
+    cpu.decode(0xA010);
+    cpu.decode(0xB110);
+    assertTrue(cpu.getIndex() == 0x010);
+    assertTrue(cpu.getProgramCounter() == 0x120);
+  }
 
-	@Test
-	@DisplayName("FX18 - the sound timer plays and then stops the sound")
-	public void testSoundTimerTriggersAndStopsSound() {
-		cpu.writeInRegister(0x1, 0x01);
-		cpu.decode(0xF118);
-		memory.write(0x202, 0x00);
-		memory.write(0x203, 0x00);
-		cpu.fetchDecodeExecuteCycle();
-		assertTrue(soundStarted);
-		assertTrue(soundStopped);
-	}
+  @Test
+  @DisplayName("CXNN - VX = random number AND NN")
+  public void testSetsVXResultOfABitwiseAndOperationOnARandomNumber() {
+    cpu.decode(0xC111);
+    int register = cpu.readInRegister(0x1);
+    assertTrue((register >= 0x000) && (register <= 0x100));
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX0A - waits for a key that arrives later")
-	public void testKeyPressIsAwaitedAndThenStoredInVXWithLateKey() throws Exception {
-		this.pressedKey = 0x0;
-		Thread presser = new Thread(() -> {
-			try {
-				Thread.sleep(150);
-				this.pressedKey = 0x7;
-			} catch (InterruptedException e) {
-				e.printStackTrace();
-			}
-		});
-		presser.start();
-		cpu.decode(0xF10A);
-		presser.join();
-		assertTrue(cpu.readInRegister(0x1) == 0x7);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("8XY6 - store the shifted-out bit in VF")
+  public void testShiftsVXToTheRightBy1SetsVFWhenBitShiftedOut() {
+    cpu.writeInRegister(1, 0x11);
+    cpu.decode(0x8106);
+    assertTrue(cpu.readInRegister(0x1) == 0x8);
+    assertTrue(cpu.readInRegister(0xF) == 0x1);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	@Test
-	@DisplayName("FX0A - an interrupted wait is retried until a key arrives")
-	public void testKeyPressIsAwaitedSurvivesInterruption() throws Exception {
-		this.pressedKey = 0x0;
-		Thread decoding = new Thread(() -> cpu.decode(0xF10A));
-		decoding.start();
-		Thread.sleep(100);
-		decoding.interrupt();
-		Thread.sleep(50);
-		this.pressedKey = 0x7;
-		decoding.join(2000);
-		assertTrue(!decoding.isAlive());
-		assertTrue(cpu.readInRegister(0x1) == 0x7);
-		assertTrue(cpu.getProgramCounter() == 0x202);
-	}
+  @Test
+  @DisplayName("8XYE - store the shifted-out bit in VF")
+  public void testShiftsVXtoTheLeftBy1SetsVFWhenBitShiftedOut() {
+    cpu.writeInRegister(1, 0x01);
+    cpu.decode(0x810E);
+    assertTrue(cpu.readInRegister(0x1) == 0x2);
+    assertTrue(cpu.readInRegister(0xF) == 0x1);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
 
-	private String captureStdout(Runnable action) {
-		PrintStream originalOut = System.out;
-		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-		try {
-			System.setOut(new PrintStream(buffer));
-			action.run();
-		} finally {
-			System.setOut(originalOut);
-		}
-		return buffer.toString();
-	}
+  @Test
+  @DisplayName("DXYN - draw an N-byte sprite at (VX, VY)")
+  public void testDrawsASprite() {
+    cpu.decode(0xA300);
+    memory.write(0x300, 0xF0);
+    memory.write(0x301, 0x90);
+
+    cpu.writeInRegister(0x0, 0x2);
+    cpu.writeInRegister(0x1, 0x3);
+    cpu.decode(0xD012);
+
+    assertTrue(cpu.readInRegister(0xF) == 0x0);
+    assertTrue(peripherals.readPixelValue(194) == 0x1);
+    assertTrue(peripherals.readPixelValue(192) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+
+    cpu.decode(0xD012);
+
+    assertTrue(cpu.readInRegister(0xF) == 0x1);
+    assertTrue(peripherals.readPixelValue(194) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x206);
+  }
+
+  @Test
+  @DisplayName("EX9E - skip next if the key in VX is pressed")
+  public void testSkipsTheNextInstructionIfTheKeyStoredInVXIsPressed() {
+    cpu.writeInRegister(0x1, 0x5);
+    this.pressedKey = 0x5;
+    cpu.decode(0xE19E);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+
+    this.pressedKey = 0x0;
+    cpu.decode(0xE19E);
+    assertTrue(cpu.getProgramCounter() == 0x206);
+  }
+
+  @Test
+  @DisplayName("EXA1 - skip next if the key in VX is not pressed")
+  public void testSkipsTheNextInstructionIfTheKeyStoredInVXisNPressed() {
+    cpu.writeInRegister(0x1, 0x5);
+    this.pressedKey = 0x3;
+    cpu.decode(0xE1A1);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+
+    this.pressedKey = 0x5;
+    cpu.decode(0xE1A1);
+    assertTrue(cpu.getProgramCounter() == 0x206);
+  }
+
+  @Test
+  @DisplayName("FX07 - set VX to the delay timer value")
+  public void testSetsVXToTheValueOfTheDelayTimer() {
+    cpu.writeInRegister(0x2, 0x1E);
+    cpu.decode(0xF215);
+    cpu.decode(0xF107);
+    assertTrue(cpu.readInRegister(0x1) == 0x1E);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
+
+  @Test
+  @DisplayName("FX15 - set the delay timer to VX")
+  public void testSetsTheDelayTimerToVX() {
+    cpu.writeInRegister(0x3, 0x3C);
+    cpu.decode(0xF315);
+    cpu.decode(0xF107);
+    assertTrue(cpu.readInRegister(0x1) == 0x3C);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
+
+  @Test
+  @DisplayName("FX18 - set the sound timer to VX")
+  public void testSetsTheSoundTimerToVX() {
+    cpu.writeInRegister(0x1, 0x0F);
+    cpu.decode(0xF118);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  @Test
+  @DisplayName("FX1E - add VX to I")
+  public void testAddsVXToI() {
+    cpu.decode(0xA010);
+    cpu.writeInRegister(0x3, 0x05);
+    cpu.decode(0xF31E);
+    assertTrue(cpu.getIndex() == 0x015);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
+
+  @Test
+  @DisplayName("FX29 - set I to the font sprite address of the digit in VX")
+  public void testSetsIToTheLocationOfTheSpriteForTheCharacterInVX() {
+    cpu.writeInRegister(0x4, 0x0B);
+    cpu.decode(0xF429);
+    assertTrue(cpu.getIndex() == 0x087);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  @Test
+  @DisplayName("FX33 - store the BCD of VX at I")
+  public void testStoresTheBinaryCodedDecimalRepresentationOfVX() {
+    cpu.decode(0xA300);
+    cpu.writeInRegister(0x3, 0x7B);
+    cpu.decode(0xF333);
+    assertTrue(memory.read(0x300) == 0x1);
+    assertTrue(memory.read(0x301) == 0x2);
+    assertTrue(memory.read(0x302) == 0x3);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
+
+  @Test
+  @DisplayName("FX55 - store registers V0..VX at address I")
+  public void testStoresV0ToVXInMemoryStartingAtAddressI() {
+    cpu.writeInRegister(0x0, 0x0A);
+    cpu.writeInRegister(0x1, 0x0B);
+    cpu.writeInRegister(0x2, 0x0C);
+    cpu.decode(0xA400);
+    cpu.decode(0xF255);
+    assertTrue(memory.read(0x400) == 0x0A);
+    assertTrue(memory.read(0x401) == 0x0B);
+    assertTrue(memory.read(0x402) == 0x0C);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
+
+  @Test
+  @DisplayName("FX65 - load registers V0..VX from address I")
+  public void testFillsV0ToVXWithValuesFromMemoryStartingAtAddressI() {
+    memory.write(0x500, 0x0D);
+    memory.write(0x501, 0x0E);
+    memory.write(0x502, 0x0F);
+    cpu.decode(0xA500);
+    cpu.decode(0xF265);
+    assertTrue(cpu.readInRegister(0x0) == 0x0D);
+    assertTrue(cpu.readInRegister(0x1) == 0x0E);
+    assertTrue(cpu.readInRegister(0x2) == 0x0F);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
+
+  @Test
+  @DisplayName("Fetch, decode and execute one full instruction")
+  public void testFetchDecodeExecuteCycle() {
+    memory.write(0x200, 0x61);
+    memory.write(0x201, 0x10);
+    cpu.fetchDecodeExecuteCycle();
+    assertTrue(cpu.readInRegister(0x1) == 0x10);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  @Test
+  @DisplayName("FX0A - wait for a key press and store it in VX")
+  public void testKeyPressIsAwaitedAndThenStoredInVX() {
+    this.pressedKey = 0x7;
+    cpu.decode(0xF10A);
+    assertTrue(cpu.readInRegister(0x1) == 0x7);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  @Test
+  @DisplayName("printRegisters() writes the registers to stdout")
+  public void printRegistersOutput() {
+    assertTrue(
+        captureStdout(() -> cpu.printRegisters())
+            .contains("[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]"));
+  }
+
+  @Test
+  @DisplayName("printPC() writes the program counter to stdout")
+  public void printPCOutput() {
+    assertTrue(captureStdout(() -> cpu.printPC()).contains("pc: 512"));
+  }
+
+  @Test
+  @DisplayName("printIndex() writes the index register to stdout")
+  public void printIndexOutput() {
+    assertTrue(captureStdout(() -> cpu.printIndex()).contains("Index: 0"));
+  }
+
+  @Test
+  @DisplayName("printStack() writes the stack contents to stdout")
+  public void printStackOutput() {
+    assertTrue(
+        captureStdout(() -> cpu.printStack())
+            .contains("[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]"));
+  }
+
+  @Test
+  @DisplayName("printFullMemory() writes the memory contents to stdout")
+  public void printFullMemoryOutput() {
+    assertTrue(captureStdout(() -> cpu.printFullMemory()).contains("[0, 0, 0,"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0x27, 0x30, 0x55})
+  @DisplayName("3XNN - skips the next instruction when VX equals NN")
+  public void skipsNextWhenVXEqualsNN(int nn) {
+    cpu.writeInRegister(0x1, nn);
+    cpu.decode(0x3100 | nn);
+    assertTrue(cpu.getProgramCounter() == 0x204);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0x27, 0x30, 0x55})
+  @DisplayName("4XNN - does not skip when VX equals NN")
+  public void doesNotSkipWhenVXEqualsNN(int nn) {
+    cpu.writeInRegister(0x1, nn);
+    cpu.decode(0x4100 | nn);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0x10, 0x55, 0xFF})
+  @DisplayName("9XY0 - does not skip when VX equals VY")
+  public void doesNotSkipWhenVXEqualsVY(int value) {
+    cpu.writeInRegister(0x1, value);
+    cpu.writeInRegister(0x2, value);
+    cpu.decode(0x9120);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  @Test
+  @DisplayName("FX15/FX07 - the delay timer ticks down once per fetch cycle")
+  public void testDelayTimerDecrementsOncePerCycle() {
+    cpu.writeInRegister(0x1, 0x02);
+    cpu.decode(0xF115);
+    memory.write(0x202, 0x00);
+    memory.write(0x203, 0x00);
+    cpu.fetchDecodeExecuteCycle();
+    cpu.decode(0xF007);
+    assertTrue(cpu.readInRegister(0x0) == 0x1);
+  }
+
+  @Test
+  @DisplayName("FX18 - the sound timer plays and then stops the sound")
+  public void testSoundTimerTriggersAndStopsSound() {
+    cpu.writeInRegister(0x1, 0x01);
+    cpu.decode(0xF118);
+    memory.write(0x202, 0x00);
+    memory.write(0x203, 0x00);
+    cpu.fetchDecodeExecuteCycle();
+    assertTrue(soundStarted);
+    assertTrue(soundStopped);
+  }
+
+  @Test
+  @DisplayName("FX0A - waits for a key that arrives later")
+  public void testKeyPressIsAwaitedAndThenStoredInVXWithLateKey() throws Exception {
+    this.pressedKey = 0x0;
+    Thread presser =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(150);
+                this.pressedKey = 0x7;
+              } catch (InterruptedException e) {
+                e.printStackTrace();
+              }
+            });
+    presser.start();
+    cpu.decode(0xF10A);
+    presser.join();
+    assertTrue(cpu.readInRegister(0x1) == 0x7);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  @Test
+  @DisplayName("FX0A - an interrupted wait is retried until a key arrives")
+  public void testKeyPressIsAwaitedSurvivesInterruption() throws Exception {
+    this.pressedKey = 0x0;
+    Thread decoding = new Thread(() -> cpu.decode(0xF10A));
+    decoding.start();
+    Thread.sleep(100);
+    decoding.interrupt();
+    Thread.sleep(50);
+    this.pressedKey = 0x7;
+    decoding.join(2000);
+    assertTrue(!decoding.isAlive());
+    assertTrue(cpu.readInRegister(0x1) == 0x7);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+  }
+
+  private String captureStdout(Runnable action) {
+    PrintStream originalOut = System.out;
+    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+    try {
+      System.setOut(new PrintStream(buffer));
+      action.run();
+    } finally {
+      System.setOut(originalOut);
+    }
+    return buffer.toString();
+  }
 }

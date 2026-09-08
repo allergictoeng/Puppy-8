@@ -6,28 +6,28 @@ import javax.sound.midi.MidiUnavailableException;
 import javax.sound.midi.Synthesizer;
 
 public class Sound {
-    private Synthesizer synthesizer;
-    private MidiChannel midiChannel;
+  private Synthesizer synthesizer;
+  private MidiChannel midiChannel;
 
-    public Sound() {
-        try {
-        	synthesizer = MidiSystem.getSynthesizer();
-            synthesizer.open();
-            midiChannel = synthesizer.getChannels()[0];        	
-        } catch (MidiUnavailableException e) {
-            e.printStackTrace();
-        }
+  public Sound() {
+    try {
+      synthesizer = MidiSystem.getSynthesizer();
+      synthesizer.open();
+      midiChannel = synthesizer.getChannels()[0];
+    } catch (MidiUnavailableException e) {
+      e.printStackTrace();
     }
+  }
 
-    public void play() {
-        if (midiChannel != null) {
-            midiChannel.noteOn(60, 50);
-        }
+  public void play() {
+    if (midiChannel != null) {
+      midiChannel.noteOn(60, 50);
     }
+  }
 
-    public void stop() {
-        if (midiChannel != null) {
-            midiChannel.noteOff(60);
-        }
+  public void stop() {
+    if (midiChannel != null) {
+      midiChannel.noteOff(60);
     }
+  }
 }

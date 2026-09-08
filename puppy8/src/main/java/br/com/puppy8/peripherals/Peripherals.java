@@ -1,19 +1,18 @@
 package br.com.puppy8.peripherals;
 
 public interface Peripherals {
-	
-	public void repaintScreen();
 
-	public void clearScreen();
-	
-	public int readPixelValue(int indexLocal);
-	
-	public void writePixelValue(int indexLocal, int value);
+  public void repaintScreen();
 
-	public void playSound();
+  public void clearScreen();
 
-	public void stopSound();
+  public int readPixelValue(int indexLocal);
 
-	public int getKeyPressed();
+  public void writePixelValue(int indexLocal, int value);
 
+  public void playSound();
+
+  public void stopSound();
+
+  public int getKeyPressed();
 }
