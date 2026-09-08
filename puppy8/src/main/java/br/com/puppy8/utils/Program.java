@@ -2,28 +2,28 @@ package br.com.puppy8.utils;
 
 import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.logging.Logger;
 
 public class Program {
 
+  private static final Logger LOGGER = Logger.getLogger(Program.class.getName());
   private static DataInputStream inputStream;
   private File file;
-  private FileInputStream fileInputStream = null;
 
   public Program(String[] args) {
 
     if (args.length > 0) {
       try {
         file = new File(args[0]);
-        fileInputStream = new FileInputStream(file);
-        Program.inputStream = new DataInputStream(fileInputStream);
-      } catch (FileNotFoundException e) {
-        System.err.println("Wrong Argument! it must be: \"java -jar <puppy8>.jar <rom-name>.ch8\"");
+        Program.inputStream = new DataInputStream(Files.newInputStream(file.toPath()));
+      } catch (IOException e) {
+        LOGGER.severe("Wrong Argument! it must be: \"java -jar <puppy8>.jar <rom-name>.ch8\"");
         System.exit(1);
       }
     } else {
-      System.err.println("Argument format: \"java -jar <puppy8>.jar <rom-name>.ch8\"");
+      LOGGER.severe("Argument format: \"java -jar <puppy8>.jar <rom-name>.ch8\"");
       System.exit(1);
     }
   }

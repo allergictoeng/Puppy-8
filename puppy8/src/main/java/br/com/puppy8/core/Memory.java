@@ -1,8 +1,13 @@
 package br.com.puppy8.core;
 
 import java.util.Arrays;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class Memory {
+
+  private static final Logger LOGGER = Logger.getLogger(Memory.class.getName());
+
   public static final int SIZE_4096 = 0x1000;
   int[] memory;
 
@@ -23,6 +28,8 @@ public class Memory {
   }
 
   public void printFullMemory() {
-    System.out.print(Arrays.toString(memory));
+    if (LOGGER.isLoggable(Level.INFO)) {
+      LOGGER.info(Arrays.toString(memory));
+    }
   }
 }

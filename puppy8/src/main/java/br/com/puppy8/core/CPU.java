@@ -3,8 +3,12 @@ package br.com.puppy8.core;
 import br.com.puppy8.peripherals.Peripherals;
 import java.util.Arrays;
 import java.util.Random;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class CPU {
+
+  private static final Logger LOGGER = Logger.getLogger(CPU.class.getName());
 
   private static final int OP_00E0 = 0x00E0;
   private static final int OP_00EE = 0x00EE;
@@ -76,15 +80,21 @@ public class CPU {
   }
 
   public void printRegisters() {
-    System.out.println(Arrays.toString(registers));
+    if (LOGGER.isLoggable(Level.INFO)) {
+      LOGGER.info(Arrays.toString(registers));
+    }
   }
 
   public void printPC() {
-    System.out.println("pc: " + this.programCounter);
+    if (LOGGER.isLoggable(Level.INFO)) {
+      LOGGER.info("pc: " + this.programCounter);
+    }
   }
 
   public void printIndex() {
-    System.out.println("Index: " + this.index);
+    if (LOGGER.isLoggable(Level.INFO)) {
+      LOGGER.info("Index: " + this.index);
+    }
   }
 
   public void printStack() {
@@ -303,7 +313,9 @@ public class CPU {
           break;
         }
       default:
-        System.out.println("Opcode " + this.opcode + " not implemented yet");
+        if (LOGGER.isLoggable(Level.WARNING)) {
+          LOGGER.warning("Opcode " + this.opcode + " not implemented yet");
+        }
         break;
     }
   }

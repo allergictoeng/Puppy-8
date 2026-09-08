@@ -15,7 +15,7 @@ public class Loader {
     load();
   }
 
-  public void load() {
+  private void load() {
     DataInputStream inputStream = this.program.dataStream();
     int address = MEMORY_OFFSET;
 

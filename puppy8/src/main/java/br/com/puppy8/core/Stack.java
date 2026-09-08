@@ -1,8 +1,13 @@
 package br.com.puppy8.core;
 
 import java.util.Arrays;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class Stack {
+
+  private static final Logger LOGGER = Logger.getLogger(Stack.class.getName());
+
   static final int STACK_SIZE16 = 0x10;
   private int stackSize;
   private int[] stack;
@@ -47,6 +52,8 @@ public class Stack {
   }
 
   public void print() {
-    System.out.println(Arrays.toString(stack));
+    if (LOGGER.isLoggable(Level.INFO)) {
+      LOGGER.info(Arrays.toString(stack));
+    }
   }
 }
