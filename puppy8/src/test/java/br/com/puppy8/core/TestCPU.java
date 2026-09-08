@@ -413,6 +413,7 @@ public class TestCPU {
   public void testSetsTheSoundTimerToVX() {
     cpu.writeInRegister(0x1, 0x0F);
     cpu.decode(0xF118);
+    assertTrue(cpu.getSoundTimer() == 0x0F);
     assertTrue(cpu.getProgramCounter() == 0x202);
   }
 
@@ -668,5 +669,24 @@ public class TestCPU {
     assertTrue(cpu.isPaused());
     cpu.resume();
     assertTrue(!cpu.isPaused());
+  }
+
+  @Test
+  @DisplayName("the delay and sound timers are readable through the debug API")
+  public void debuggerReadsTimers() {
+    cpu.writeInRegister(0x1, 0x0A);
+    cpu.decode(0xF115);
+    assertTrue(cpu.getDelayTimer() == 0x0A);
+    cpu.writeInRegister(0x2, 0x0B);
+    cpu.decode(0xF218);
+    assertTrue(cpu.getSoundTimer() == 0x0B);
+  }
+
+  @Test
+  @DisplayName("an unknown opcode advances the program counter without side effects")
+  public void unknownOpcodeAdvancesProgramCounter() {
+    cpu.decode(0x8128);
+    assertTrue(cpu.getProgramCounter() == 0x202);
+    assertTrue(cpu.readInRegister(0x1) == 0x0);
   }
 }
