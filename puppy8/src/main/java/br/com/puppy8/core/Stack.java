@@ -43,6 +43,11 @@ public class Stack {
 		return this.size;
 	}
 	
+	@Override
+	public String toString() {
+		return Arrays.toString(stack);
+	}
+
 	public void print() {
 		System.out.println(Arrays.toString(stack));
 	}

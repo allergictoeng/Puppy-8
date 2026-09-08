@@ -95,3 +95,41 @@ local.properties
 .sts4-cache/
 
 /target/
+
+# --- IntelliJ IDEA JetBrains Rules ---
+# User-specific stuff (Never commit these!)
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/dictionaries
+.idea/**/shelf
+
+# Generated files
+.idea/**/contentModel.xml
+
+# Sensitive database data
+.idea/**/dataSources/
+.idea/**/dataSources.local.xml
+.idea/**/sqlDataSources.xml
+.idea/**/dynamic.xml
+
+# Android Studio and Gradle builds
+.idea/**/assetWizardSettings.xml
+.idea/**/gradle.xml
+.idea/**/libraries
+
+# Log files and crash dumps
+*.log
+.idea/caches/
+
+# --- Optional Project Files ---
+# Uncomment the line below if you don't share project-specific configuration
+# .idea/
+
+# Local history files
+.idea/shelf/
+
+# Ignore project files if you rely entirely on Gradle/Maven build tools
+*.iml
+*.ipr
+*.iws

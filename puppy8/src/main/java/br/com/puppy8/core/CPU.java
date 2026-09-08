@@ -243,6 +243,9 @@ public class CPU {
 
 			} break;
 		}
+            default:
+				System.out.println("Opcode " + this.opcode + " not implemented yet");
+				break;
 		}
 	}
 
@@ -519,7 +522,7 @@ public class CPU {
 	}
 
 	private void keyPressIsAwaitedAndThenStoredInVX(){
-		int registerPosition = (this.opcode & 0x0F00);
+		int registerPosition = (this.opcode & 0x0F00) >> 8;
 		int currentKey = this.peripherals.getKeyPressed();
 
 		while(currentKey == 0) {
