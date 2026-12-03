@@ -5,10 +5,13 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagLayout;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
+import javax.swing.text.JTextComponent;
 
 public class Frame extends JFrame {
   private static final int WIDTH = 640;
@@ -46,7 +49,7 @@ public class Frame extends JFrame {
     setFocusable(true);
 
     if (this.panel != null && this.hexadecimaKeypad != null) {
-      addKeyListener(this.hexadecimaKeypad);
+      installKeypad(this.hexadecimaKeypad);
 
       if (debugMode) {
         debugPanel = new DebugPanel();
@@ -69,6 +72,23 @@ public class Frame extends JFrame {
         add(this.panel, BorderLayout.CENTER);
       }
     }
+  }
+
+  // Routed globally: the strip's lists and buttons steal focus; text fields are skipped.
+  private void installKeypad(KeyListener keypad) {
+    KeyboardFocusManager focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+    focusManager.addKeyEventDispatcher(
+        event -> {
+          if (focusManager.getFocusOwner() instanceof JTextComponent) {
+            return false;
+          }
+          if (event.getID() == KeyEvent.KEY_PRESSED) {
+            keypad.keyPressed(event);
+          } else if (event.getID() == KeyEvent.KEY_RELEASED) {
+            keypad.keyReleased(event);
+          }
+          return false;
+        });
   }
 
   /** The display keeps its own size; the room left over around it is painted like the display. */
