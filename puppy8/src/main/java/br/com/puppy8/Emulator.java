@@ -41,6 +41,10 @@ public class Emulator extends Thread implements Peripherals {
     new Loader(program, memory);
   }
 
+  public CPU getCpu() {
+    return cpu;
+  }
+
   @Override
   public void run() {
     this.running = true;

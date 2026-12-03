@@ -19,7 +19,10 @@ public class Program {
         file = new File(args[0]);
         Program.inputStream = new DataInputStream(Files.newInputStream(file.toPath()));
       } catch (IOException e) {
-        LOGGER.severe("Wrong Argument! it must be: \"java -jar <puppy8>.jar <rom-name>.ch8\"");
+        LOGGER.severe(
+            String.format(
+                "Cannot open ROM \"%s\": %s%nUsage: java -jar <puppy8>.jar <rom-name>.ch8",
+                args[0], e.getMessage()));
         System.exit(1);
       }
     } else {

@@ -46,6 +46,20 @@ public class Stack {
     return this.size;
   }
 
+  /** Non-destructive copy of the current entries (bottom to top). */
+  public int[] snapshot() {
+    int[] copy = new int[this.size];
+    System.arraycopy(this.stack, 0, copy, 0, this.size);
+    return copy;
+  }
+
+  /** Empties the stack (used by the debugger reset). */
+  public void clearEntries() {
+    Arrays.fill(this.stack, 0);
+    this.size = 0;
+    this.top = -1;
+  }
+
   @Override
   public String toString() {
     return Arrays.toString(stack);

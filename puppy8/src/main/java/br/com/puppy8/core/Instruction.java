@@ -205,7 +205,7 @@ public sealed interface Instruction
   record Ret(int opcode) implements Instruction {
     @Override
     public void execute(CPU cpu) {
-      cpu.setProgramCounter(cpu.getStack().pop() + 2);
+      cpu.setProgramCounter(cpu.popCallFrame() + 2);
     }
 
     @Override
@@ -231,7 +231,7 @@ public sealed interface Instruction
   record Call(int opcode) implements Instruction {
     @Override
     public void execute(CPU cpu) {
-      cpu.getStack().push(cpu.getProgramCounter());
+      cpu.pushCallFrame(cpu.getProgramCounter());
       cpu.setProgramCounter(nnn());
     }
 

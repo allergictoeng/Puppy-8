@@ -1,0 +1,358 @@
+package br.com.puppy8.peripherals;
+
+import br.com.puppy8.core.CPU;
+import br.com.puppy8.core.Instruction;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+/**
+ * Debugger strip shown at the bottom of the emulator window when {@code -Dpuppy8.debug=true}. Shows
+ * registers, the call stack as a 16-line text list (one line per CHIP-8 stack slot, innermost
+ * first), and the code around the program counter, with run / pause / step / reset and breakpoint
+ * control. It only drives a paused CPU (never steps while the emulator thread is running).
+ */
+public class DebugPanel extends JPanel {
+
+  private static final Font MONOSPACED = new Font(Font.MONOSPACED, Font.PLAIN, 12);
+  private static final int CODE_LINES = 26;
+  private static final int STACK_SLOTS = 16;
+
+  private CPU cpu;
+  private int highlightAddress = -1;
+  private final DefaultListModel<String> codeModel = new DefaultListModel<>();
+  private final List<Integer> codeAddresses = new ArrayList<>();
+  private final List<Integer> breakpoints = new ArrayList<>();
+  private final DefaultListModel<String> stackModel = new DefaultListModel<>();
+  private final JTextArea stateArea = new JTextArea();
+  private final JTextField breakpointField = new JTextField(6);
+  private final JButton stepButton = new JButton("Step");
+  private final Timer refreshTimer;
+  private volatile String stackEvent = "";
+  private volatile boolean stackOverflow;
+  private volatile boolean stackUnderflow;
+
+  public DebugPanel() {
+    super(new BorderLayout());
+    initStackModel();
+    add(createControls(), BorderLayout.NORTH);
+    add(createCenter(), BorderLayout.CENTER);
+
+    stateArea.setEditable(false);
+    stateArea.setFont(MONOSPACED);
+
+    refreshTimer = new Timer(100, e -> refresh());
+  }
+
+  public void setCpu(CPU cpu) {
+    this.cpu = cpu;
+    cpu.setStackListener(
+        new CPU.StackListener() {
+          @Override
+          public void pushed(int callAddress) {
+            SwingUtilities.invokeLater(
+                () -> {
+                  stackEvent = String.format("CALL @0x%03X pushed", callAddress & 0x0FFF);
+                  refresh();
+                });
+          }
+
+          @Override
+          public void popped(int returnAddress) {
+            SwingUtilities.invokeLater(
+                () -> {
+                  stackEvent = String.format("RET ->0x%03X popped", returnAddress & 0x0FFF);
+                  refresh();
+                });
+          }
+
+          @Override
+          public void overflow() {
+            stackOverflow = true;
+          }
+
+          @Override
+          public void underflow() {
+            stackUnderflow = true;
+          }
+        });
+    refreshTimer.start();
+    refresh();
+  }
+
+  private void initStackModel() {
+    for (int slot = 1; slot <= STACK_SLOTS; slot++) {
+      stackModel.addElement(placeholder(slot));
+    }
+  }
+
+  private static String placeholder(int slot) {
+    return String.format("%02d  --", slot);
+  }
+
+  private JPanel createControls() {
+    JPanel controls = new JPanel();
+
+    JButton runButton = new JButton("Run");
+    runButton.addActionListener(e -> run());
+
+    JButton pauseButton = new JButton("Pause");
+    pauseButton.addActionListener(e -> pause());
+
+    stepButton.addActionListener(e -> step());
+
+    JButton resetButton = new JButton("Reset");
+    resetButton.addActionListener(e -> reset());
+
+    JButton addBreakpointButton = new JButton("Add BP");
+    addBreakpointButton.addActionListener(e -> addBreakpoint());
+
+    JButton clearBreakpointsButton = new JButton("Clear BP");
+    clearBreakpointsButton.addActionListener(e -> clearBreakpoints());
+
+    controls.add(runButton);
+    controls.add(pauseButton);
+    controls.add(stepButton);
+    controls.add(resetButton);
+    controls.add(new JLabel("BP:"));
+    controls.add(breakpointField);
+    controls.add(addBreakpointButton);
+    controls.add(clearBreakpointsButton);
+    return controls;
+  }
+
+  private JSplitPane createCenter() {
+    stateArea.setRows(14);
+    stateArea.setColumns(32);
+
+    JScrollPane stateScroll = new JScrollPane(stateArea);
+    stateScroll.setPreferredSize(new Dimension(320, 400));
+
+    JList<String> stackList = new JList<>(stackModel);
+    stackList.setFont(MONOSPACED);
+    stackList.setVisibleRowCount(STACK_SLOTS);
+    stackList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    stackList.setBorder(null);
+
+    JScrollPane stackScroll = new JScrollPane(stackList);
+    stackScroll.setPreferredSize(new Dimension(320, 400));
+    stackScroll.setBorder(
+        javax.swing.BorderFactory.createTitledBorder("Call stack (16 slots, innermost first)"));
+
+    JList<String> codeList = new JList<>(codeModel);
+    codeList.setFont(MONOSPACED);
+    codeList.setVisibleRowCount(22);
+    codeList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    codeList.addMouseListener(
+        new MouseAdapter() {
+          @Override
+          public void mouseClicked(MouseEvent e) {
+            int index = codeList.getSelectedIndex();
+            if (index >= 0 && index < codeAddresses.size() && cpu != null) {
+              cpu.setProgramCounter(codeAddresses.get(index));
+            }
+          }
+        });
+
+    JScrollPane codeScroll = new JScrollPane(codeList);
+    codeScroll.setPreferredSize(new Dimension(520, 400));
+    codeScroll.setBorder(
+        javax.swing.BorderFactory.createTitledBorder(
+            "Code (click = set PC, bullet = current CALL)"));
+
+    JSplitPane stackAndCode = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stackScroll, codeScroll);
+    stackAndCode.setResizeWeight(0.35);
+
+    JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stateScroll, stackAndCode);
+    split.setResizeWeight(0.28);
+    split.setDividerLocation(320);
+    return split;
+  }
+
+  private void run() {
+    if (cpu != null) {
+      cpu.resume();
+      refresh();
+    }
+  }
+
+  private void pause() {
+    if (cpu != null) {
+      cpu.pause();
+      refresh();
+    }
+  }
+
+  private void step() {
+    if (cpu != null && cpu.isPaused()) {
+      cpu.step();
+      refresh();
+    }
+  }
+
+  private void reset() {
+    if (cpu == null) return;
+    cpu.pause();
+    cpu.setProgramCounter(0x200);
+    cpu.setIndex(0x0);
+    cpu.setDelayTimer(0);
+    cpu.setSoundTimer(0);
+    cpu.clearCallStack();
+    for (int i = 0; i < 0x10; i++) {
+      cpu.writeInRegister(i, 0x0);
+    }
+    cpu.clearDisplay();
+    cpu.repaintDisplay();
+    highlightAddress = -1;
+    refresh();
+  }
+
+  private void addBreakpoint() {
+    if (cpu == null) return;
+    int address = parseAddress(breakpointField.getText());
+    cpu.addBreakpoint(address);
+    if (!breakpoints.contains(address)) {
+      breakpoints.add(address);
+    }
+    breakpointField.setText("");
+  }
+
+  private void clearBreakpoints() {
+    if (cpu == null) return;
+    cpu.clearBreakpoints();
+    breakpoints.clear();
+  }
+
+  private static int parseAddress(String text) {
+    String trimmed = text.trim();
+    try {
+      return Integer.parseInt(trimmed, 16);
+    } catch (NumberFormatException e) {
+      return Integer.parseInt(trimmed);
+    }
+  }
+
+  private void refresh() {
+    if (cpu == null) return;
+
+    StringBuilder state = new StringBuilder();
+    state.append(
+        String.format(
+            "PC: %03X   I: %03X   DT: %d   ST: %d   %s%n",
+            cpu.getProgramCounter() & 0x0FFF,
+            cpu.getIndex() & 0x0FFF,
+            cpu.getDelayTimer(),
+            cpu.getSoundTimer(),
+            cpu.isPaused() ? "paused" : "running"));
+
+    Runtime runtime = Runtime.getRuntime();
+    long heapUsed = runtime.totalMemory() - runtime.freeMemory();
+    state.append(
+        String.format(
+            "Heap used: %s / total %s / max %s%n",
+            formatBytes(heapUsed),
+            formatBytes(runtime.totalMemory()),
+            formatBytes(runtime.maxMemory())));
+    state.append(
+        String.format(
+            "Call stack depth: %d / %d%s%n",
+            cpu.getStack().stackSize(),
+            STACK_SLOTS,
+            stackEvent.isEmpty() ? "" : "  " + stackEvent));
+    if (stackOverflow) {
+      state.append("! CALL on a full stack\n");
+    }
+    if (stackUnderflow) {
+      state.append("! RET on an empty stack\n");
+    }
+    state.append("Breakpoints:");
+    if (breakpoints.isEmpty()) {
+      state.append(" none");
+    } else {
+      for (int address : breakpoints) {
+        state.append(String.format(" %03X", address & 0x0FFF));
+      }
+    }
+    state.append("\n\n");
+
+    for (int row = 0; row < 8; row++) {
+      state.append(String.format("V%X %02X   ", row, cpu.readInRegister(row)));
+      state.append(String.format("V%X %02X%n", row + 8, cpu.readInRegister(row + 8)));
+    }
+    stateArea.setText(state.toString());
+
+    updateStackList();
+    updateCodeList();
+    stackEvent = "";
+    stackOverflow = false;
+    stackUnderflow = false;
+    stepButton.setEnabled(cpu.isPaused());
+  }
+
+  private void updateStackList() {
+    int[] snapshot = cpu.getCallStackSnapshot();
+    int depth = snapshot.length;
+
+    for (int row = 0; row < STACK_SLOTS; row++) {
+      String value;
+      if (row < depth) {
+        int callAddress = snapshot[depth - 1 - row];
+        int returnAddress = (callAddress + 2) & 0x0FFF;
+        Instruction next = Instruction.decode(readWord(returnAddress));
+        value = String.format("%02d  ret %03X  %s", row + 1, returnAddress, next.mnemonic());
+      } else {
+        value = placeholder(row + 1);
+      }
+      if (!value.equals(stackModel.get(row))) {
+        stackModel.set(row, value);
+      }
+    }
+
+    highlightAddress = depth > 0 ? snapshot[depth - 1] : -1;
+  }
+
+  private void updateCodeList() {
+    codeModel.clear();
+    codeAddresses.clear();
+    int pc = cpu.getProgramCounter();
+    for (int line = 0; line < CODE_LINES; line++) {
+      int address = (pc + line * 2) & 0x0FFF;
+      codeAddresses.add(address);
+      Instruction instruction = Instruction.decode(readWord(address));
+      String marker = address == highlightAddress ? "\u25CF " : "   ";
+      codeModel.addElement(marker + instruction.formatLine(address));
+    }
+  }
+
+  private static String formatBytes(long bytes) {
+    if (bytes >= 1 << 20) {
+      return String.format("%.1f MB", bytes / (double) (1 << 20));
+    }
+    if (bytes >= 1 << 10) {
+      return String.format("%.1f KB", bytes / (double) (1 << 10));
+    }
+    return bytes + " B";
+  }
+
+  private int readWord(int address) {
+    int high = cpu.readMemory(address);
+    int low = cpu.readMemory(address + 1);
+    return (high << 8) | low;
+  }
+}

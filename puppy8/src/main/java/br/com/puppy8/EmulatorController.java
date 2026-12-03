@@ -25,6 +25,9 @@ public class EmulatorController {
   public void setRunner(Frame frame, String filepath) {
     if (emulator != null && emulator instanceof Emulator) stopRunner();
     emulator = new Emulator(frame, EmulatorController.program);
+    if (frame.getDebugPanel() != null) {
+      frame.getDebugPanel().setCpu(emulator.getCpu());
+    }
     emulator.start();
   }
 

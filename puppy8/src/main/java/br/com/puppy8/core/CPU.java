@@ -126,6 +126,52 @@ public class CPU {
     return stack;
   }
 
+  /** Observes call/return stack changes. */
+  public interface StackListener {
+    default void pushed(int callAddress) {}
+
+    default void popped(int returnAddress) {}
+
+    default void overflow() {}
+
+    default void underflow() {}
+  }
+
+  private volatile StackListener stackListener;
+
+  public void setStackListener(StackListener listener) {
+    this.stackListener = listener;
+  }
+
+  public void pushCallFrame(int callAddress) {
+    StackListener listener = this.stackListener;
+    if (this.stack.isFull()) {
+      if (listener != null) listener.overflow();
+      return;
+    }
+    this.stack.push(callAddress);
+    if (listener != null) listener.pushed(callAddress);
+  }
+
+  public int popCallFrame() {
+    StackListener listener = this.stackListener;
+    if (this.stack.stackSize() == 0) {
+      if (listener != null) listener.underflow();
+      return this.stack.pop();
+    }
+    int returnAddress = this.stack.pop();
+    if (listener != null) listener.popped(returnAddress);
+    return returnAddress;
+  }
+
+  public int[] getCallStackSnapshot() {
+    return this.stack.snapshot();
+  }
+
+  public void clearCallStack() {
+    this.stack.clearEntries();
+  }
+
   public int readInRegister(int registerV) {
     return (registers[registerV] & 0xFF);
   }
