@@ -170,7 +170,7 @@ public final class DebugPanel extends JPanel {
           @Override
           public void mouseClicked(MouseEvent e) {
             int index = codeList.getSelectedIndex();
-            if (index >= 0 && index < codeAddresses.size() && cpu != null) {
+            if (index >= 0 && index < codeAddresses.size() && cpu != null && cpu.isPaused()) {
               cpu.setProgramCounter(codeAddresses.get(index));
             }
           }
@@ -180,7 +180,7 @@ public final class DebugPanel extends JPanel {
     codeScroll.setPreferredSize(new Dimension(520, 400));
     codeScroll.setBorder(
         javax.swing.BorderFactory.createTitledBorder(
-            "Code (click = set PC, bullet = current CALL)"));
+            "Code (click while paused = set PC, bullet = current CALL)"));
 
     JSplitPane stackAndCode = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stackScroll, codeScroll);
     stackAndCode.setResizeWeight(0.35);
