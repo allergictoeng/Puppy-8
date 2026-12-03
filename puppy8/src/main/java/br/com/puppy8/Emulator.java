@@ -77,6 +77,12 @@ public class Emulator extends Thread implements Peripherals {
     clearScreen();
     repaintScreen();
     stopSound();
+    this.sound.close();
+  }
+
+  /** Whether the emulator got an audio output channel at all. */
+  public boolean isAudioAvailable() {
+    return this.sound.isAvailable();
   }
 
   @Override

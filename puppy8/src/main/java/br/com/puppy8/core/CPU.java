@@ -27,6 +27,7 @@ public class CPU {
 
   private final Set<Integer> breakpoints = new HashSet<>();
   private volatile boolean paused;
+  private boolean sounding;
 
   public int getProgramCounter() {
     return programCounter;
@@ -241,12 +242,14 @@ public class CPU {
     }
 
     if (soundTimers > 0) {
-      this.peripherals.playSound();
+      if (!sounding) {
+        this.peripherals.playSound();
+        sounding = true;
+      }
       soundTimers--;
-    }
-
-    if (soundTimers == 0) {
+    } else if (sounding) {
       this.peripherals.stopSound();
+      sounding = false;
     }
   }
 

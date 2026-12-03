@@ -4,6 +4,7 @@ import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class Program {
@@ -19,10 +20,12 @@ public class Program {
         file = new File(args[0]);
         Program.inputStream = new DataInputStream(Files.newInputStream(file.toPath()));
       } catch (IOException e) {
-        LOGGER.severe(
-            String.format(
-                "Cannot open ROM \"%s\": %s%nUsage: java -jar <puppy8>.jar <rom-name>.ch8",
-                args[0], e.getMessage()));
+        if (LOGGER.isLoggable(Level.SEVERE)) {
+          LOGGER.severe(
+              String.format(
+                  "Cannot open ROM \"%s\": %s%nUsage: java -jar <puppy8>.jar <rom-name>.ch8",
+                  args[0], e.getMessage()));
+        }
         System.exit(1);
       }
     } else {

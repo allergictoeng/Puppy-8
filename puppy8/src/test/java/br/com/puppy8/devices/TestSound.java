@@ -23,4 +23,15 @@ public class TestSound {
     sound.stop();
     assertTrue(sound != null);
   }
+
+  @Test
+  @DisplayName("close() releases the synthesizer and is safe to call twice")
+  public void testCloseIsIdempotent() {
+    Sound sound = new Sound();
+    sound.close();
+    sound.close();
+    sound.play();
+    sound.stop();
+    assertTrue(!sound.isAvailable());
+  }
 }

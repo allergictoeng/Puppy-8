@@ -28,7 +28,7 @@ import javax.swing.Timer;
  * first), and the code around the program counter, with run / pause / step / reset and breakpoint
  * control. It only drives a paused CPU (never steps while the emulator thread is running).
  */
-public class DebugPanel extends JPanel {
+public final class DebugPanel extends JPanel {
 
   private static final Font MONOSPACED = new Font(Font.MONOSPACED, Font.PLAIN, 12);
   private static final int CODE_LINES = 26;
@@ -47,6 +47,7 @@ public class DebugPanel extends JPanel {
   private volatile String stackEvent = "";
   private volatile boolean stackOverflow;
   private volatile boolean stackUnderflow;
+  private volatile boolean audioAvailable = true;
 
   public DebugPanel() {
     super(new BorderLayout());
@@ -58,6 +59,11 @@ public class DebugPanel extends JPanel {
     stateArea.setFont(MONOSPACED);
 
     refreshTimer = new Timer(100, e -> refresh());
+  }
+
+  /** Reports whether the emulator got an audio output channel; shown in the state area. */
+  public void setAudioAvailable(boolean audioAvailable) {
+    this.audioAvailable = audioAvailable;
   }
 
   public void setCpu(CPU cpu) {
@@ -254,12 +260,13 @@ public class DebugPanel extends JPanel {
     StringBuilder state = new StringBuilder();
     state.append(
         String.format(
-            "PC: %03X   I: %03X   DT: %d   ST: %d   %s%n",
+            "PC: %03X   I: %03X   DT: %d   ST: %d   %s%s%n",
             cpu.getProgramCounter() & 0x0FFF,
             cpu.getIndex() & 0x0FFF,
             cpu.getDelayTimer(),
             cpu.getSoundTimer(),
-            cpu.isPaused() ? "paused" : "running"));
+            cpu.isPaused() ? "paused" : "running",
+            audioAvailable ? "" : "   audio: unavailable"));
 
     Runtime runtime = Runtime.getRuntime();
     long heapUsed = runtime.totalMemory() - runtime.freeMemory();

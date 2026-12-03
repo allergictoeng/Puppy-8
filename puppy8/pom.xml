@@ -66,6 +66,16 @@
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<version>${jacoco-maven-plugin.version}</version>
+				<configuration>
+					<!-- GUI bootstrap and Swing views are deliberately untested; see ADR-0003. -->
+					<excludes>
+						<exclude>br/com/puppy8/Emulator.class</exclude>
+						<exclude>br/com/puppy8/EmulatorController.class</exclude>
+						<exclude>br/com/puppy8/peripherals/Frame.class</exclude>
+						<exclude>br/com/puppy8/peripherals/Panel.class</exclude>
+						<exclude>br/com/puppy8/peripherals/DebugPanel*</exclude>
+					</excludes>
+				</configuration>
 				<executions>
 					<execution>
 						<id>prepare-agent</id>

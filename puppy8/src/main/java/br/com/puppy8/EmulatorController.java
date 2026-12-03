@@ -27,6 +27,7 @@ public class EmulatorController {
     emulator = new Emulator(frame, EmulatorController.program);
     if (frame.getDebugPanel() != null) {
       frame.getDebugPanel().setCpu(emulator.getCpu());
+      frame.getDebugPanel().setAudioAvailable(emulator.isAudioAvailable());
     }
     emulator.start();
   }

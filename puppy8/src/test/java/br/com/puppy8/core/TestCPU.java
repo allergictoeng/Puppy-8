@@ -18,6 +18,8 @@ public class TestCPU {
   private volatile int pressedKey;
   private boolean soundStarted;
   private boolean soundStopped;
+  private int soundPlayCount;
+  private int soundStopCount;
 
   @BeforeEach
   public void create() {
@@ -47,11 +49,13 @@ public class TestCPU {
           @Override
           public void playSound() {
             soundStarted = true;
+            soundPlayCount++;
           }
 
           @Override
           public void stopSound() {
             soundStopped = true;
+            soundStopCount++;
           }
 
           @Override
@@ -566,15 +570,38 @@ public class TestCPU {
   }
 
   @Test
-  @DisplayName("FX18 - the sound timer plays and then stops the sound")
-  public void testSoundTimerTriggersAndStopsSound() {
+  @DisplayName("FX18 - a one-tick sound starts on one tick and stops on the next")
+  public void testSoundTimerStartsAndStopsOnConsecutiveTicks() throws InterruptedException {
     cpu.writeInRegister(0x1, 0x01);
     cpu.decode(0xF118);
     memory.write(0x202, 0x00);
     memory.write(0x203, 0x00);
+
     cpu.fetchDecodeExecuteCycle();
     assertTrue(soundStarted);
+    assertTrue(!soundStopped);
+
+    Thread.sleep(20);
+    cpu.fetchDecodeExecuteCycle();
     assertTrue(soundStopped);
+  }
+
+  @Test
+  @DisplayName("FX18 - a longer sound is started once, not once per tick")
+  public void testSoundIsStartedOncePerSound() throws InterruptedException {
+    cpu.writeInRegister(0x1, 0x04);
+    cpu.decode(0xF118);
+    memory.write(0x202, 0x00);
+    memory.write(0x203, 0x00);
+
+    cpu.fetchDecodeExecuteCycle();
+    Thread.sleep(20);
+    cpu.fetchDecodeExecuteCycle();
+    Thread.sleep(20);
+    cpu.fetchDecodeExecuteCycle();
+
+    assertTrue(soundPlayCount == 1);
+    assertTrue(soundStopCount == 0);
   }
 
   @Test
@@ -688,5 +715,114 @@ public class TestCPU {
     cpu.decode(0x8128);
     assertTrue(cpu.getProgramCounter() == 0x202);
     assertTrue(cpu.readInRegister(0x1) == 0x0);
+  }
+
+  @Test
+  @DisplayName("the call stack snapshot goes bottom to top")
+  public void debuggerReadsCallStackBottomToTop() {
+    cpu.pushCallFrame(0x200);
+    cpu.pushCallFrame(0x300);
+    int[] snapshot = cpu.getCallStackSnapshot();
+    assertTrue(snapshot.length == 2);
+    assertTrue(snapshot[0] == 0x200);
+    assertTrue(snapshot[1] == 0x300);
+    assertTrue(cpu.getStack().stackSize() == 2);
+  }
+
+  @Test
+  @DisplayName("call frames pop in reverse order of pushing")
+  public void callFramesPopInReverseOrder() {
+    cpu.pushCallFrame(0x200);
+    cpu.pushCallFrame(0x300);
+    assertTrue(cpu.popCallFrame() == 0x300);
+    assertTrue(cpu.popCallFrame() == 0x200);
+    assertTrue(cpu.getCallStackSnapshot().length == 0);
+  }
+
+  @Test
+  @DisplayName("clearCallStack() empties the stack that the debugger reset relies on")
+  public void debuggerResetEmptiesTheCallStack() {
+    cpu.pushCallFrame(0x200);
+    cpu.pushCallFrame(0x300);
+    cpu.clearCallStack();
+    assertTrue(cpu.getCallStackSnapshot().length == 0);
+    assertTrue(cpu.getStack().stackSize() == 0);
+  }
+
+  @Test
+  @DisplayName("the stack listener reports pushes and pops with their addresses")
+  public void stackListenerReportsPushesAndPops() {
+    final int[] pushedAddress = {-1};
+    final int[] poppedAddress = {-1};
+    cpu.setStackListener(
+        new CPU.StackListener() {
+          @Override
+          public void pushed(int callAddress) {
+            pushedAddress[0] = callAddress;
+          }
+
+          @Override
+          public void popped(int returnAddress) {
+            poppedAddress[0] = returnAddress;
+          }
+        });
+    cpu.pushCallFrame(0x2A4);
+    assertTrue(pushedAddress[0] == 0x2A4);
+    cpu.popCallFrame();
+    assertTrue(poppedAddress[0] == 0x2A4);
+  }
+
+  @Test
+  @DisplayName("a CALL on a full stack reports overflow and pushes nothing")
+  public void stackListenerReportsOverflow() {
+    final int[] overflows = {0};
+    cpu.setStackListener(
+        new CPU.StackListener() {
+          @Override
+          public void overflow() {
+            overflows[0]++;
+          }
+        });
+    for (int frame = 0; frame < 16; frame++) {
+      cpu.pushCallFrame(0x200 + frame);
+    }
+    assertTrue(cpu.getCallStackSnapshot().length == 16);
+    cpu.pushCallFrame(0x300);
+    assertTrue(overflows[0] == 1);
+    assertTrue(cpu.getCallStackSnapshot().length == 16);
+  }
+
+  @Test
+  @DisplayName("a RET on an empty stack reports underflow and yields zero")
+  public void stackListenerReportsUnderflow() {
+    final int[] underflows = {0};
+    cpu.setStackListener(
+        new CPU.StackListener() {
+          @Override
+          public void underflow() {
+            underflows[0]++;
+          }
+        });
+    assertTrue(cpu.popCallFrame() == 0x0);
+    assertTrue(underflows[0] == 1);
+  }
+
+  @Test
+  @DisplayName("CALL then RET resumes two bytes after the call site")
+  public void callAndRetRoundTrip() {
+    memory.write(0x200, 0x23);
+    memory.write(0x201, 0x00);
+    memory.write(0x300, 0x00);
+    memory.write(0x301, 0xEE);
+
+    cpu.step();
+    assertTrue(cpu.getProgramCounter() == 0x300);
+    int[] snapshot = cpu.getCallStackSnapshot();
+    assertTrue(snapshot.length == 1);
+    assertTrue(snapshot[0] == 0x200);
+
+    cpu.step();
+    assertTrue(cpu.getProgramCounter() == 0x202);
+    assertTrue(cpu.getCallStackSnapshot().length == 0);
   }
 }
