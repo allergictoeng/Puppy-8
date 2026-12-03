@@ -99,6 +99,10 @@ local.properties
 # Game ROMs live outside the source tree and carry their own licences.
 roms/
 
+# Agent scratch state and this machine's local settings, including its sandbox choice.
+.reasonix/
+reasonix.toml
+
 # --- IntelliJ IDEA JetBrains Rules ---
 # User-specific stuff (Never commit these!)
 .idea/**/workspace.xml

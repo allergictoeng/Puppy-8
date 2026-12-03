@@ -94,3 +94,7 @@ local.properties
 
 .sts4-cache/
 
+### IntelliJ IDEA ###
+# Project files for an IDE nobody else necessarily uses.
+.idea/
+
