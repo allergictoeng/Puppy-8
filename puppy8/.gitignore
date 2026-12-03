@@ -103,6 +103,12 @@ roms/
 .reasonix/
 reasonix.toml
 
+# Local-only documentation: the agent configuration, the glossary and the decision records.
+# They stay on disk and out of the repository.
+AGENTS.md
+GLOSSARY.md
+docs/
+
 # --- IntelliJ IDEA JetBrains Rules ---
 # User-specific stuff (Never commit these!)
 .idea/**/workspace.xml

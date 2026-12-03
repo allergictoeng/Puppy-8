@@ -76,9 +76,9 @@ will not shrink below the display plus a usable strip.
 ## Sound
 
 The emulator has one sound: a 440 Hz square wave written straight into a sampled output line. It does
-not use MIDI — the reasoning is in `puppy8/docs/adr/0004-the-buzzer-writes-a-square-wave.md`. If no
-output line opens, the emulator still runs and the strip reports `audio: unavailable` instead of
-going quiet without explanation.
+not use MIDI, because the synthesiser sends to nothing on a machine with no soundbank and reports
+latency longer than a one-tick sound. If no output line opens, the emulator still runs and the strip
+reports `audio: unavailable` instead of going quiet without explanation.
 
 Most ROMs only make noise if they set the sound timer (`Fx18`); some, including the commonly
 circulated Space Invaders, contain no such instruction at all.
@@ -97,15 +97,7 @@ PMD at priority 2, and Spotless (google-java-format). Checkstyle also runs over 
 
 The Swing views — `Emulator`, `EmulatorController`, `Frame`, `Panel`, `DebugPanel` — are excluded
 from coverage and carry no automated tests. They need a display, and their behaviour is verified by
-running the emulator. ADR-0003 records what that costs and why the alternative was rejected.
-
-## Where the reasoning lives
-
-Decisions here are written down rather than remembered:
-
-- `puppy8/GLOSSARY.md` — the words this project uses, and the ones it refuses to use
-- `puppy8/docs/adr/` — each decision with the alternatives that were rejected and why
-- `puppy8/AGENTS.md` — how the coding agents working on this repo are configured
+running the emulator.
 
 ## App roms (.ch8)
 
