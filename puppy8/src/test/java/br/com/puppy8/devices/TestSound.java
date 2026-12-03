@@ -25,7 +25,7 @@ public class TestSound {
   }
 
   @Test
-  @DisplayName("close() releases the synthesizer and is safe to call twice")
+  @DisplayName("close() releases the output line and is safe to call twice")
   public void testCloseIsIdempotent() {
     Sound sound = new Sound();
     sound.close();

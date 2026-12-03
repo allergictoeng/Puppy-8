@@ -15,7 +15,7 @@ public class TestCPU {
   private Memory memory;
   private CPU cpu;
   private Peripherals peripherals;
-  private volatile int pressedKey;
+  private volatile int pressedKey = -1;
   private boolean soundStarted;
   private boolean soundStopped;
   private int soundPlayCount;
@@ -374,7 +374,7 @@ public class TestCPU {
     cpu.decode(0xE19E);
     assertTrue(cpu.getProgramCounter() == 0x204);
 
-    this.pressedKey = 0x0;
+    this.pressedKey = -1;
     cpu.decode(0xE19E);
     assertTrue(cpu.getProgramCounter() == 0x206);
   }
@@ -605,17 +605,21 @@ public class TestCPU {
   }
 
   @Test
-  @DisplayName("FX0A - does not block while no key is pressed")
+  @DisplayName("FX0A - waits while no key is pressed, and stores key 0 when it is")
   public void testKeyPressIsAwaitedAndThenStoredInVXWithoutBlocking() {
-    this.pressedKey = 0x0;
+    this.pressedKey = -1;
     cpu.decode(0xF10A);
-    assertTrue(cpu.readInRegister(0x1) == 0x0);
     assertTrue(cpu.getProgramCounter() == 0x200);
 
     this.pressedKey = 0x7;
     cpu.decode(0xF10A);
     assertTrue(cpu.readInRegister(0x1) == 0x7);
     assertTrue(cpu.getProgramCounter() == 0x202);
+
+    this.pressedKey = 0x0;
+    cpu.decode(0xF10A);
+    assertTrue(cpu.readInRegister(0x1) == 0x0);
+    assertTrue(cpu.getProgramCounter() == 0x204);
   }
 
   @Test
@@ -784,8 +788,8 @@ public class TestCPU {
           }
 
           @Override
-          public void popped(int returnAddress) {
-            poppedAddress[0] = returnAddress;
+          public void popped(int callSite) {
+            poppedAddress[0] = callSite;
           }
         });
     cpu.pushCallFrame(0x2A4);

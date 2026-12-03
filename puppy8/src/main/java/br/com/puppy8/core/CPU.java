@@ -143,7 +143,7 @@ public class CPU {
   public interface StackListener {
     default void pushed(int callAddress) {}
 
-    default void popped(int returnAddress) {}
+    default void popped(int callSite) {}
 
     default void overflow() {}
 
@@ -172,9 +172,9 @@ public class CPU {
       if (listener != null) listener.underflow();
       return this.stack.pop();
     }
-    int returnAddress = this.stack.pop();
-    if (listener != null) listener.popped(returnAddress);
-    return returnAddress;
+    int callSite = this.stack.pop();
+    if (listener != null) listener.popped(callSite);
+    return callSite;
   }
 
   public int[] getCallStackSnapshot() {

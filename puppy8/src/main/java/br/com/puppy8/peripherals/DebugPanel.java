@@ -77,8 +77,8 @@ public final class DebugPanel extends JPanel {
   }
 
   /**
-   * Supplies the "Beep" action. The panel does not know the sound device: it asks whoever wired it
-   * to play a short tone, so a missing output line is reported rather than clicked into silence.
+   * Supplies the "Beep" action. The panel does not know the sound peripheral: it asks whoever wired
+   * it to play a short tone, so a missing output line is reported rather than clicked into silence.
    */
   public void setSoundTester(Runnable soundTester) {
     this.soundTester = soundTester;
@@ -99,10 +99,10 @@ public final class DebugPanel extends JPanel {
           }
 
           @Override
-          public void popped(int returnAddress) {
+          public void popped(int callSite) {
             SwingUtilities.invokeLater(
                 () -> {
-                  stackEvent = String.format("RET ->0x%03X popped", returnAddress & 0x0FFF);
+                  stackEvent = String.format("RET ->0x%03X popped", (callSite + 2) & 0x0FFF);
                   refresh();
                 });
           }
