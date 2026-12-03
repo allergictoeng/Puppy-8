@@ -90,12 +90,20 @@ public final class DebugPanel extends JPanel {
 
           @Override
           public void overflow() {
-            stackOverflow = true;
+            SwingUtilities.invokeLater(
+                () -> {
+                  stackOverflow = true;
+                  refresh();
+                });
           }
 
           @Override
           public void underflow() {
-            stackUnderflow = true;
+            SwingUtilities.invokeLater(
+                () -> {
+                  stackUnderflow = true;
+                  refresh();
+                });
           }
         });
     refreshTimer.start();
