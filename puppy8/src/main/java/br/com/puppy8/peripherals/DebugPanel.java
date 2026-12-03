@@ -33,6 +33,8 @@ public final class DebugPanel extends JPanel {
   private static final Font MONOSPACED = new Font(Font.MONOSPACED, Font.PLAIN, 12);
   private static final int CODE_LINES = 26;
   private static final int STACK_SLOTS = 16;
+  private static final int MEMORY_ROWS = 16;
+  private static final int MEMORY_BYTES_PER_ROW = 8;
 
   private CPU cpu;
   private int highlightAddress = -1;
@@ -40,6 +42,8 @@ public final class DebugPanel extends JPanel {
   private final List<Integer> codeAddresses = new ArrayList<>();
   private final List<Integer> breakpoints = new ArrayList<>();
   private final DefaultListModel<String> stackModel = new DefaultListModel<>();
+  private final DefaultListModel<String> memoryModel = new DefaultListModel<>();
+  private javax.swing.border.TitledBorder memoryBorder;
   private final JTextArea stateArea = new JTextArea();
   private final JTextField breakpointField = new JTextField(6);
   private final JButton stepButton = new JButton("Step");
@@ -52,6 +56,7 @@ public final class DebugPanel extends JPanel {
   public DebugPanel() {
     super(new BorderLayout());
     initStackModel();
+    initMemoryModel();
     add(createControls(), BorderLayout.NORTH);
     add(createCenter(), BorderLayout.CENTER);
 
@@ -120,6 +125,12 @@ public final class DebugPanel extends JPanel {
     return String.format("%02d  --", slot);
   }
 
+  private void initMemoryModel() {
+    for (int row = 0; row < MEMORY_ROWS; row++) {
+      memoryModel.addElement("");
+    }
+  }
+
   private JPanel createControls() {
     JPanel controls = new JPanel();
 
@@ -158,6 +169,22 @@ public final class DebugPanel extends JPanel {
     JScrollPane stateScroll = new JScrollPane(stateArea);
     stateScroll.setPreferredSize(new Dimension(320, 400));
 
+    JList<String> memoryList = new JList<>(memoryModel);
+    memoryList.setFont(MONOSPACED);
+    memoryList.setVisibleRowCount(MEMORY_ROWS);
+    memoryList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    memoryList.setBorder(null);
+
+    JScrollPane memoryScroll = new JScrollPane(memoryList);
+    memoryScroll.setPreferredSize(new Dimension(320, 200));
+    memoryBorder = javax.swing.BorderFactory.createTitledBorder("Memory at I");
+    memoryScroll.setBorder(memoryBorder);
+
+    JSplitPane stateAndMemory =
+        new JSplitPane(JSplitPane.VERTICAL_SPLIT, stateScroll, memoryScroll);
+    stateAndMemory.setResizeWeight(0.62);
+    stateAndMemory.setContinuousLayout(true);
+
     JList<String> stackList = new JList<>(stackModel);
     stackList.setFont(MONOSPACED);
     stackList.setVisibleRowCount(STACK_SLOTS);
@@ -194,7 +221,7 @@ public final class DebugPanel extends JPanel {
     JSplitPane stackAndCode = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stackScroll, codeScroll);
     stackAndCode.setResizeWeight(0.35);
 
-    JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stateScroll, stackAndCode);
+    JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stateAndMemory, stackAndCode);
     split.setResizeWeight(0.28);
     split.setDividerLocation(320);
     return split;
@@ -277,14 +304,6 @@ public final class DebugPanel extends JPanel {
             cpu.isPaused() ? "paused" : "running",
             audioAvailable ? "" : "   audio: unavailable"));
 
-    Runtime runtime = Runtime.getRuntime();
-    long heapUsed = runtime.totalMemory() - runtime.freeMemory();
-    state.append(
-        String.format(
-            "Heap used: %s / total %s / max %s%n",
-            formatBytes(heapUsed),
-            formatBytes(runtime.totalMemory()),
-            formatBytes(runtime.maxMemory())));
     state.append(
         String.format(
             "Call stack depth: %d / %d%s%n",
@@ -315,6 +334,7 @@ public final class DebugPanel extends JPanel {
 
     updateStackList();
     updateCodeList();
+    updateMemoryList();
     stackEvent = "";
     stackOverflow = false;
     stackUnderflow = false;
@@ -360,14 +380,24 @@ public final class DebugPanel extends JPanel {
     }
   }
 
-  private static String formatBytes(long bytes) {
-    if (bytes >= 1 << 20) {
-      return String.format("%.1f MB", bytes / (double) (1 << 20));
+  private void updateMemoryList() {
+    int base = cpu.getIndex() & 0x0FFF & ~(MEMORY_BYTES_PER_ROW - 1);
+    if (memoryBorder != null) {
+      memoryBorder.setTitle(
+          String.format(
+              "Memory at I (%03X), %d rows of %d", base, MEMORY_ROWS, MEMORY_BYTES_PER_ROW));
     }
-    if (bytes >= 1 << 10) {
-      return String.format("%.1f KB", bytes / (double) (1 << 10));
+    for (int row = 0; row < MEMORY_ROWS; row++) {
+      int address = (base + row * MEMORY_BYTES_PER_ROW) & 0x0FFF;
+      StringBuilder line = new StringBuilder(String.format("%03X ", address));
+      for (int offset = 0; offset < MEMORY_BYTES_PER_ROW; offset++) {
+        line.append(String.format("%02X ", cpu.readMemory((address + offset) & 0x0FFF)));
+      }
+      String value = line.toString().trim();
+      if (!value.equals(memoryModel.get(row))) {
+        memoryModel.set(row, value);
+      }
     }
-    return bytes + " B";
   }
 
   private int readWord(int address) {
