@@ -27,6 +27,8 @@ import javax.swing.Timer;
  * registers, the call stack as a 16-line text list (one line per CHIP-8 stack slot, innermost
  * first), and the code around the program counter, with run / pause / step / reset and breakpoint
  * control. It only drives a paused CPU (never steps while the emulator thread is running).
+ *
+ * <p>The memory view follows the index register, and the Beep button checks the audio output.
  */
 public final class DebugPanel extends JPanel {
 
@@ -47,7 +49,9 @@ public final class DebugPanel extends JPanel {
   private final JTextArea stateArea = new JTextArea();
   private final JTextField breakpointField = new JTextField(6);
   private final JButton stepButton = new JButton("Step");
+  private final JButton beepButton = new JButton("Beep");
   private final Timer refreshTimer;
+  private volatile Runnable soundTester;
   private volatile String stackEvent = "";
   private volatile boolean stackOverflow;
   private volatile boolean stackUnderflow;
@@ -69,6 +73,16 @@ public final class DebugPanel extends JPanel {
   /** Reports whether the emulator got an audio output channel; shown in the state area. */
   public void setAudioAvailable(boolean audioAvailable) {
     this.audioAvailable = audioAvailable;
+    beepButton.setEnabled(audioAvailable && soundTester != null);
+  }
+
+  /**
+   * Supplies the "Beep" action. The panel does not know the sound device: it asks whoever wired it
+   * to play a short tone, so a missing output line is reported rather than clicked into silence.
+   */
+  public void setSoundTester(Runnable soundTester) {
+    this.soundTester = soundTester;
+    beepButton.setEnabled(audioAvailable && soundTester != null);
   }
 
   public void setCpu(CPU cpu) {
@@ -151,6 +165,17 @@ public final class DebugPanel extends JPanel {
     JButton clearBreakpointsButton = new JButton("Clear BP");
     clearBreakpointsButton.addActionListener(e -> clearBreakpoints());
 
+    // Stays disabled until the controller supplies the action and reports a working output line.
+    beepButton.setEnabled(false);
+    beepButton.setToolTipText("Play a short tone to check that audio reaches the speakers");
+    beepButton.addActionListener(
+        e -> {
+          Runnable tester = soundTester;
+          if (tester != null) {
+            tester.run();
+          }
+        });
+
     controls.add(runButton);
     controls.add(pauseButton);
     controls.add(stepButton);
@@ -159,6 +184,7 @@ public final class DebugPanel extends JPanel {
     controls.add(breakpointField);
     controls.add(addBreakpointButton);
     controls.add(clearBreakpointsButton);
+    controls.add(beepButton);
     return controls;
   }
 
