@@ -96,6 +96,9 @@ local.properties
 
 /target/
 
+# Game ROMs live outside the source tree and carry their own licences.
+roms/
+
 # --- IntelliJ IDEA JetBrains Rules ---
 # User-specific stuff (Never commit these!)
 .idea/**/workspace.xml

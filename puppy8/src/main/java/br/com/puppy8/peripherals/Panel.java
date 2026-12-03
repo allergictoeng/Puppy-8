@@ -3,7 +3,6 @@ package br.com.puppy8.peripherals;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.awt.Image;
 import javax.swing.JPanel;
 
 public class Panel extends JPanel {
@@ -24,29 +23,32 @@ public class Panel extends JPanel {
   }
 
   @Override
+  public Dimension getPreferredSize() {
+    return new Dimension(WIDTH_PIXELS, HEIGHT_PIXELS);
+  }
+
+  @Override
+  public Dimension getMinimumSize() {
+    return new Dimension(WIDTH_PIXELS, HEIGHT_PIXELS);
+  }
+
+  @Override
   public void paintComponent(Graphics graphics) {
     super.paintComponent(graphics);
 
-    Graphics offGraphics;
-    Dimension offScreenImageDimension = getSize();
-    Image offScreenImage =
-        createImage(offScreenImageDimension.width, offScreenImageDimension.height);
-
-    offGraphics = offScreenImage.getGraphics();
-    offGraphics.setColor(getBackground());
-    offGraphics.fillRect(0, 0, offScreenImageDimension.width, offScreenImageDimension.height);
-    offGraphics.setColor(getForeground());
+    // No offscreen image: Swing already double-buffers, and allocating one per DRW meant 800KB of
+    // garbage per sprite. Lit pixels are the minority, so the background is one fill and only the
+    // set bits cost a rectangle.
+    graphics.setColor(Color.BLACK);
+    graphics.fillRect(0, 0, getWidth(), getHeight());
+    graphics.setColor(Color.WHITE);
 
     for (int i = 0; i < this.screen.length; i++) {
-      Color pixelColor = this.screen[i] == 0 ? Color.BLACK : Color.WHITE;
-      offGraphics.setColor(pixelColor);
-
-      int positionX = i % COLUMNS;
-      int positionY = (int) Math.floor(i / COLUMNS);
-
-      offGraphics.fillRect(positionX * PIXEL_SIZE, positionY * PIXEL_SIZE, PIXEL_SIZE, PIXEL_SIZE);
+      if (this.screen[i] != 0) {
+        int positionX = i % COLUMNS;
+        int positionY = i / COLUMNS;
+        graphics.fillRect(positionX * PIXEL_SIZE, positionY * PIXEL_SIZE, PIXEL_SIZE, PIXEL_SIZE);
+      }
     }
-
-    graphics.drawImage(offScreenImage, 0, 0, this);
   }
 }

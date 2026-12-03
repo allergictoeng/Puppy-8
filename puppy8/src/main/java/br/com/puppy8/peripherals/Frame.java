@@ -2,9 +2,12 @@ package br.com.puppy8.peripherals;
 
 import br.com.puppy8.EmulatorController;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.GridBagLayout;
 import java.awt.event.KeyListener;
 import javax.swing.JFrame;
+import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 
 public class Frame extends JFrame {
@@ -49,10 +52,9 @@ public class Frame extends JFrame {
         debugPanel = new DebugPanel();
         // The display is drawn at a fixed scale, so it clips rather than shrinks: both panes get a
         // floor, and the strip absorbs every resize so the game keeps its 640x320.
-        this.panel.setMinimumSize(new Dimension(Panel.WIDTH_PIXELS, Panel.HEIGHT_PIXELS));
         debugPanel.setMinimumSize(new Dimension(MIN_DEBUG_WIDTH, MIN_DEBUG_HEIGHT));
         JSplitPane verticalSplit =
-            new JSplitPane(JSplitPane.VERTICAL_SPLIT, this.panel, debugPanel);
+            new JSplitPane(JSplitPane.VERTICAL_SPLIT, centeredDisplay(), debugPanel);
         verticalSplit.setResizeWeight(1.0);
         verticalSplit.setContinuousLayout(true);
         add(verticalSplit, BorderLayout.CENTER);
@@ -67,6 +69,14 @@ public class Frame extends JFrame {
         add(this.panel, BorderLayout.CENTER);
       }
     }
+  }
+
+  /** The display keeps its own size; the room left over around it is painted like the display. */
+  private JPanel centeredDisplay() {
+    JPanel holder = new JPanel(new GridBagLayout());
+    holder.setBackground(Color.BLACK);
+    holder.add(this.panel);
+    return holder;
   }
 
   public void runner() {
