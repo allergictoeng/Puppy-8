@@ -54,7 +54,7 @@ public class Emulator extends Thread implements Peripherals {
           sleep(5);
           continue;
         }
-        if (cpu.isBreakpointHit()) {
+        if (cpu.shouldPauseNow()) {
           cpu.pause();
           continue;
         }

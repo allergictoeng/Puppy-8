@@ -162,6 +162,9 @@ public final class DebugPanel extends JPanel {
     JButton addBreakpointButton = new JButton("Add BP");
     addBreakpointButton.addActionListener(e -> addBreakpoint());
 
+    JButton removeBreakpointButton = new JButton("Remove BP");
+    removeBreakpointButton.addActionListener(e -> removeBreakpoint());
+
     JButton clearBreakpointsButton = new JButton("Clear BP");
     clearBreakpointsButton.addActionListener(e -> clearBreakpoints());
 
@@ -183,6 +186,7 @@ public final class DebugPanel extends JPanel {
     controls.add(new JLabel("BP:"));
     controls.add(breakpointField);
     controls.add(addBreakpointButton);
+    controls.add(removeBreakpointButton);
     controls.add(clearBreakpointsButton);
     controls.add(beepButton);
     return controls;
@@ -242,7 +246,7 @@ public final class DebugPanel extends JPanel {
     codeScroll.setPreferredSize(new Dimension(520, 400));
     codeScroll.setBorder(
         javax.swing.BorderFactory.createTitledBorder(
-            "Code (click while paused = set PC, bullet = current CALL)"));
+            "Code (click while paused = set PC, \u25CF current CALL, \u25AA breakpoint)"));
 
     JSplitPane stackAndCode = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, stackScroll, codeScroll);
     stackAndCode.setResizeWeight(0.35);
@@ -294,10 +298,20 @@ public final class DebugPanel extends JPanel {
   private void addBreakpoint() {
     if (cpu == null) return;
     int address = parseAddress(breakpointField.getText());
+    if (address < 0) return;
     cpu.addBreakpoint(address);
     if (!breakpoints.contains(address)) {
       breakpoints.add(address);
     }
+    breakpointField.setText("");
+  }
+
+  private void removeBreakpoint() {
+    if (cpu == null) return;
+    int address = parseAddress(breakpointField.getText());
+    if (address < 0) return;
+    cpu.removeBreakpoint(address);
+    breakpoints.remove(Integer.valueOf(address));
     breakpointField.setText("");
   }
 
@@ -307,12 +321,17 @@ public final class DebugPanel extends JPanel {
     breakpoints.clear();
   }
 
+  /**
+   * Reads an address from the field, or -1 when the text is not one. Addresses are hexadecimal by
+   * convention, so there is no decimal fallback: base 16 accepts every string base 10 would.
+   */
   private static int parseAddress(String text) {
     String trimmed = text.trim();
+    if (trimmed.isEmpty()) return -1;
     try {
       return Integer.parseInt(trimmed, 16);
     } catch (NumberFormatException e) {
-      return Integer.parseInt(trimmed);
+      return -1;
     }
   }
 
@@ -401,8 +420,9 @@ public final class DebugPanel extends JPanel {
       int address = (pc + line * 2) & 0x0FFF;
       codeAddresses.add(address);
       Instruction instruction = Instruction.decode(readWord(address));
-      String marker = address == highlightAddress ? "\u25CF " : "   ";
-      codeModel.addElement(marker + instruction.formatLine(address));
+      String current = address == highlightAddress ? "\u25CF" : " ";
+      String breakpoint = cpu.hasBreakpoint(address) ? "\u25AA" : " ";
+      codeModel.addElement(current + breakpoint + " " + instruction.formatLine(address));
     }
   }
 

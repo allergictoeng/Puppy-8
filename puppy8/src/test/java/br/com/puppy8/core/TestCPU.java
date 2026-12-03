@@ -689,6 +689,28 @@ public class TestCPU {
   }
 
   @Test
+  @DisplayName("a breakpoint pauses once per arrival, so Run can leave it")
+  public void breakpointPausesOncePerArrival() {
+    cpu.setProgramCounter(0x300);
+    cpu.addBreakpoint(0x300);
+    assertTrue(cpu.shouldPauseNow());
+    assertTrue(!cpu.shouldPauseNow());
+    cpu.setProgramCounter(0x302);
+    assertTrue(!cpu.shouldPauseNow());
+    cpu.setProgramCounter(0x300);
+    assertTrue(cpu.shouldPauseNow());
+  }
+
+  @Test
+  @DisplayName("with no breakpoint set the emulator never pauses")
+  public void noBreakpointNeverPauses() {
+    cpu.setProgramCounter(0x300);
+    assertTrue(!cpu.shouldPauseNow());
+    cpu.setProgramCounter(0x302);
+    assertTrue(!cpu.shouldPauseNow());
+  }
+
+  @Test
   @DisplayName("pause()/resume()/isPaused() control the debugger state")
   public void debuggerPauseAndResume() {
     assertTrue(!cpu.isPaused());

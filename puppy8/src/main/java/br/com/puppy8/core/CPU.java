@@ -28,6 +28,7 @@ public class CPU {
   private final Set<Integer> breakpoints = new HashSet<>();
   private volatile boolean paused;
   private boolean sounding;
+  private int stoppedAt = -1;
 
   public int getProgramCounter() {
     return programCounter;
@@ -109,6 +110,17 @@ public class CPU {
 
   public boolean isBreakpointHit() {
     return breakpoints.contains(this.programCounter);
+  }
+
+  /** Whether the emulator should pause now: a breakpoint stops once per arrival, not forever. */
+  public boolean shouldPauseNow() {
+    if (this.programCounter == stoppedAt) {
+      stoppedAt = -1;
+      return false;
+    }
+    boolean hit = isBreakpointHit();
+    stoppedAt = hit ? this.programCounter : -1;
+    return hit;
   }
 
   public void pause() {
