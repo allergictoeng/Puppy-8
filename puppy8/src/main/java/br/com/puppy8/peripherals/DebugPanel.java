@@ -2,6 +2,7 @@ package br.com.puppy8.peripherals;
 
 import br.com.puppy8.core.CPU;
 import br.com.puppy8.core.Instruction;
+import br.com.puppy8.core.Stack;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -34,7 +35,6 @@ public final class DebugPanel extends JPanel {
 
   private static final Font MONOSPACED = new Font(Font.MONOSPACED, Font.PLAIN, 12);
   private static final int CODE_LINES = 26;
-  private static final int STACK_SLOTS = 16;
   private static final int MEMORY_ROWS = 16;
   private static final int MEMORY_BYTES_PER_ROW = 8;
 
@@ -42,7 +42,6 @@ public final class DebugPanel extends JPanel {
   private int highlightAddress = -1;
   private final DefaultListModel<String> codeModel = new DefaultListModel<>();
   private final List<Integer> codeAddresses = new ArrayList<>();
-  private final List<Integer> breakpoints = new ArrayList<>();
   private final DefaultListModel<String> stackModel = new DefaultListModel<>();
   private final DefaultListModel<String> memoryModel = new DefaultListModel<>();
   private javax.swing.border.TitledBorder memoryBorder;
@@ -130,7 +129,7 @@ public final class DebugPanel extends JPanel {
   }
 
   private void initStackModel() {
-    for (int slot = 1; slot <= STACK_SLOTS; slot++) {
+    for (int slot = 1; slot <= Stack.STACK_SIZE16; slot++) {
       stackModel.addElement(placeholder(slot));
     }
   }
@@ -217,7 +216,7 @@ public final class DebugPanel extends JPanel {
 
     JList<String> stackList = new JList<>(stackModel);
     stackList.setFont(MONOSPACED);
-    stackList.setVisibleRowCount(STACK_SLOTS);
+    stackList.setVisibleRowCount(Stack.STACK_SIZE16);
     stackList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     stackList.setBorder(null);
 
@@ -300,9 +299,6 @@ public final class DebugPanel extends JPanel {
     int address = parseAddress(breakpointField.getText());
     if (address < 0) return;
     cpu.addBreakpoint(address);
-    if (!breakpoints.contains(address)) {
-      breakpoints.add(address);
-    }
     breakpointField.setText("");
   }
 
@@ -311,14 +307,12 @@ public final class DebugPanel extends JPanel {
     int address = parseAddress(breakpointField.getText());
     if (address < 0) return;
     cpu.removeBreakpoint(address);
-    breakpoints.remove(Integer.valueOf(address));
     breakpointField.setText("");
   }
 
   private void clearBreakpoints() {
     if (cpu == null) return;
     cpu.clearBreakpoints();
-    breakpoints.clear();
   }
 
   /**
@@ -353,7 +347,7 @@ public final class DebugPanel extends JPanel {
         String.format(
             "Call stack depth: %d / %d%s%n",
             cpu.getStack().stackSize(),
-            STACK_SLOTS,
+            Stack.STACK_SIZE16,
             stackEvent.isEmpty() ? "" : "  " + stackEvent));
     if (stackOverflow) {
       state.append("! CALL on a full stack\n");
@@ -361,8 +355,9 @@ public final class DebugPanel extends JPanel {
     if (stackUnderflow) {
       state.append("! RET on an empty stack\n");
     }
+    int[] breakpoints = cpu.getBreakpoints();
     state.append("Breakpoints:");
-    if (breakpoints.isEmpty()) {
+    if (breakpoints.length == 0) {
       state.append(" none");
     } else {
       for (int address : breakpoints) {
@@ -371,9 +366,12 @@ public final class DebugPanel extends JPanel {
     }
     state.append("\n\n");
 
+    // One snapshot rather than sixteen reads, so the emulator thread cannot change a register
+    // halfway through the column and show a state that never existed.
+    int[] registers = cpu.getRegistersSnapshot();
     for (int row = 0; row < 8; row++) {
-      state.append(String.format("V%X %02X   ", row, cpu.readInRegister(row)));
-      state.append(String.format("V%X %02X%n", row + 8, cpu.readInRegister(row + 8)));
+      state.append(String.format("V%X %02X   ", row, registers[row]));
+      state.append(String.format("V%X %02X%n", row + 8, registers[row + 8]));
     }
     stateArea.setText(state.toString());
 
@@ -390,7 +388,7 @@ public final class DebugPanel extends JPanel {
     int[] snapshot = cpu.getCallStackSnapshot();
     int depth = snapshot.length;
 
-    for (int row = 0; row < STACK_SLOTS; row++) {
+    for (int row = 0; row < Stack.STACK_SIZE16; row++) {
       String value;
       if (row < depth) {
         int callAddress = snapshot[depth - 1 - row];

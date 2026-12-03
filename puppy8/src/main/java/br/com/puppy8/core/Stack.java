@@ -1,73 +1,48 @@
 package br.com.puppy8.core;
 
 import java.util.Arrays;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
+/** The CHIP-8 call stack: sixteen call sites, no local state, nothing else. */
 public class Stack {
 
-  private static final Logger LOGGER = Logger.getLogger(Stack.class.getName());
+  public static final int STACK_SIZE16 = 0x10;
 
-  static final int STACK_SIZE16 = 0x10;
-  private int stackSize;
-  private int[] stack;
-  private int top = -1;
-  private int size = 0;
+  private final int[] callSites;
+  private int count;
 
-  public Stack(int stackSize) {
-    this.stackSize = stackSize;
-    this.stack = new int[this.stackSize];
+  public Stack(int size) {
+    this.callSites = new int[size];
   }
 
   public int pop() {
-    if (this.size == 0) return 0;
+    if (this.count == 0) return 0;
 
-    this.size--;
-    int result = this.stack[top];
-    this.stack[top] = 0;
-    this.top--;
-
-    return result;
+    return this.callSites[--this.count];
   }
 
-  public boolean push(int i) {
+  public boolean push(int callSite) {
     if (isFull()) return false;
 
-    this.size++;
-    this.stack[++top] = i;
+    this.callSites[this.count++] = callSite;
     return true;
   }
 
   public boolean isFull() {
-    return this.size == this.stackSize;
+    return this.count == this.callSites.length;
   }
 
   public int stackSize() {
-    return this.size;
+    return this.count;
   }
 
-  /** Non-destructive copy of the current entries (bottom to top). */
+  /** Non-destructive copy of the live call sites, bottom to top. */
   public int[] snapshot() {
-    int[] copy = new int[this.size];
-    System.arraycopy(this.stack, 0, copy, 0, this.size);
-    return copy;
+    return Arrays.copyOf(this.callSites, this.count);
   }
 
   /** Empties the stack (used by the debugger reset). */
   public void clearEntries() {
-    Arrays.fill(this.stack, 0);
-    this.size = 0;
-    this.top = -1;
-  }
-
-  @Override
-  public String toString() {
-    return Arrays.toString(stack);
-  }
-
-  public void print() {
-    if (LOGGER.isLoggable(Level.INFO)) {
-      LOGGER.info(Arrays.toString(stack));
-    }
+    Arrays.fill(this.callSites, 0);
+    this.count = 0;
   }
 }

@@ -1,7 +1,6 @@
 package br.com.puppy8.core;
 
 import br.com.puppy8.peripherals.Peripherals;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.logging.Level;
@@ -108,6 +107,11 @@ public class CPU {
     return breakpoints.contains(address);
   }
 
+  /** The breakpoints as they stand, ascending, so the debugger never has to mirror them. */
+  public int[] getBreakpoints() {
+    return breakpoints.stream().mapToInt(Integer::intValue).sorted().toArray();
+  }
+
   public boolean isBreakpointHit() {
     return breakpoints.contains(this.programCounter);
   }
@@ -193,34 +197,8 @@ public class CPU {
     registers[registerV] = (data & 0xFF);
   }
 
-  public void printRegisters() {
-    if (LOGGER.isLoggable(Level.INFO)) {
-      LOGGER.info(Arrays.toString(registers));
-    }
-  }
-
-  public void printPC() {
-    if (LOGGER.isLoggable(Level.INFO)) {
-      LOGGER.info("pc: " + this.programCounter);
-    }
-  }
-
-  public void printIndex() {
-    if (LOGGER.isLoggable(Level.INFO)) {
-      LOGGER.info("Index: " + this.index);
-    }
-  }
-
-  public void printStack() {
-    this.stack.print();
-  }
-
   public int getIndex() {
     return this.index;
-  }
-
-  public void printFullMemory() {
-    memory.printFullMemory();
   }
 
   public CPU(Memory memory, Peripherals peripherals) {
@@ -270,18 +248,11 @@ public class CPU {
   }
 
   public void step() {
-    execute(readWord(this.programCounter));
+    decode(readWord(this.programCounter));
   }
 
-  public Instruction peekInstruction() {
-    return Instruction.decode(readWord(this.programCounter));
-  }
-
+  /** Turns an already-fetched opcode into its instruction and runs it. */
   public void decode(int opcode) {
-    execute(opcode);
-  }
-
-  private void execute(int opcode) {
     this.opcode = opcode;
     Instruction.decode(opcode).execute(this);
   }

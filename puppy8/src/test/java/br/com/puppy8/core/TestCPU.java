@@ -499,36 +499,6 @@ public class TestCPU {
     assertTrue(cpu.getProgramCounter() == 0x202);
   }
 
-  @Test
-  @DisplayName("printRegisters() logs the registers")
-  public void printRegistersOutput() {
-    cpu.printRegisters();
-  }
-
-  @Test
-  @DisplayName("printPC() logs the program counter")
-  public void printPCOutput() {
-    cpu.printPC();
-  }
-
-  @Test
-  @DisplayName("printIndex() logs the index register")
-  public void printIndexOutput() {
-    cpu.printIndex();
-  }
-
-  @Test
-  @DisplayName("printStack() logs the stack contents")
-  public void printStackOutput() {
-    cpu.printStack();
-  }
-
-  @Test
-  @DisplayName("printFullMemory() logs the memory contents")
-  public void printFullMemoryOutput() {
-    cpu.printFullMemory();
-  }
-
   @ParameterizedTest
   @ValueSource(ints = {0x27, 0x30, 0x55})
   @DisplayName("3XNN - skips the next instruction when VX equals NN")
@@ -630,17 +600,6 @@ public class TestCPU {
     cpu.step();
     assertTrue(cpu.readInRegister(0x1) == 0x10);
     assertTrue(cpu.getProgramCounter() == 0x202);
-  }
-
-  @Test
-  @DisplayName("peekInstruction() describes the next instruction without executing it")
-  public void peekInstructionDoesNotExecute() {
-    memory.write(0x200, 0x61);
-    memory.write(0x201, 0x10);
-    Instruction instruction = cpu.peekInstruction();
-    assertTrue(instruction.opcode() == 0x6110);
-    assertTrue(cpu.getProgramCounter() == 0x200);
-    assertTrue(cpu.readInRegister(0x1) == 0x0);
   }
 
   @Test

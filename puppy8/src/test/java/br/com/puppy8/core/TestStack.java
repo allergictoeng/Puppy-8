@@ -48,21 +48,18 @@ public class TestStack {
   }
 
   @Test
-  @DisplayName("toString() renders the stack contents")
-  public void pushAndPopInStackString() {
+  @DisplayName("snapshot() holds the live call sites, bottom to top, after a pop")
+  public void snapshotHoldsLiveCallSitesAfterAPop() {
     stack.push(5);
     stack.push(4);
     stack.push(3);
     stack.push(2);
     stack.push(1);
     stack.pop();
-    assertTrue(stack.toString().equals("[5, 4, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]"));
-  }
-
-  @Test
-  @DisplayName("print() logs the stack contents")
-  public void printStackContents() {
-    stack.print();
+    int[] snapshot = stack.snapshot();
+    assertTrue(snapshot.length == 4);
+    assertTrue(snapshot[0] == 5);
+    assertTrue(snapshot[3] == 2);
   }
 
   @ParameterizedTest

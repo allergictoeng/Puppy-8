@@ -35,10 +35,4 @@ public class TestMemory {
     assertTrue((memory.read(0x000A) == 0x003C));
     assertFalse((memory.read(0x000B) == 0x003C));
   }
-
-  @Test
-  @DisplayName("printFullMemory() logs the memory contents")
-  public void printFullMemoryOutput() {
-    memory.printFullMemory();
-  }
 }

@@ -14,11 +14,10 @@ import javax.swing.JSplitPane;
 import javax.swing.text.JTextComponent;
 
 public class Frame extends JFrame {
-  private static final int WIDTH = 640;
-  private static final int HEIGHT = 350;
+  // Window chrome: the title bar and border, since the display itself is 320 tall.
+  private static final int CHROME_ALLOWANCE = 30;
   private static final int DEBUG_WIDTH = 1000;
   private static final int DEBUG_STRIP_HEIGHT = 420;
-  private static final int MIN_DEBUG_WIDTH = 640;
   private static final int MIN_DEBUG_HEIGHT = 240;
   private static final int DIVIDER_ALLOWANCE = 40;
   private static final String NAME = "Puppy-8";
@@ -37,11 +36,9 @@ public class Frame extends JFrame {
     this.panel = panel;
     this.hexadecimaKeypad = hexadecimaKeypad;
 
-    setPreferredSize(new Dimension(WIDTH, HEIGHT));
+    setPreferredSize(new Dimension(Panel.WIDTH_PIXELS, Panel.HEIGHT_PIXELS + CHROME_ALLOWANCE));
 
     setLayout(new BorderLayout());
-
-    pack();
 
     setTitle(NAME);
     setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -51,25 +48,31 @@ public class Frame extends JFrame {
     if (this.panel != null && this.hexadecimaKeypad != null) {
       installKeypad(this.hexadecimaKeypad);
 
+      JSplitPane strip = null;
       if (debugMode) {
         debugPanel = new DebugPanel();
         // The display is drawn at a fixed scale, so it clips rather than shrinks: both panes get a
         // floor, and the strip absorbs every resize so the game keeps its 640x320.
-        debugPanel.setMinimumSize(new Dimension(MIN_DEBUG_WIDTH, MIN_DEBUG_HEIGHT));
-        JSplitPane verticalSplit =
-            new JSplitPane(JSplitPane.VERTICAL_SPLIT, centeredDisplay(), debugPanel);
-        verticalSplit.setResizeWeight(1.0);
-        verticalSplit.setContinuousLayout(true);
-        add(verticalSplit, BorderLayout.CENTER);
-        setPreferredSize(new Dimension(DEBUG_WIDTH, HEIGHT + DEBUG_STRIP_HEIGHT));
+        debugPanel.setMinimumSize(new Dimension(Panel.WIDTH_PIXELS, MIN_DEBUG_HEIGHT));
+        strip = new JSplitPane(JSplitPane.VERTICAL_SPLIT, centeredDisplay(), debugPanel);
+        strip.setResizeWeight(1.0);
+        strip.setContinuousLayout(true);
+        add(strip, BorderLayout.CENTER);
+        setPreferredSize(
+            new Dimension(
+                DEBUG_WIDTH, Panel.HEIGHT_PIXELS + CHROME_ALLOWANCE + DEBUG_STRIP_HEIGHT));
         setMinimumSize(
             new Dimension(
                 Panel.WIDTH_PIXELS, Panel.HEIGHT_PIXELS + MIN_DEBUG_HEIGHT + DIVIDER_ALLOWANCE));
         setResizable(true);
-        pack();
-        verticalSplit.setDividerLocation(Panel.HEIGHT_PIXELS);
       } else {
         add(this.panel, BorderLayout.CENTER);
+      }
+
+      // An unpacked frame is sized by the window manager; the divider needs the pack first.
+      pack();
+      if (strip != null) {
+        strip.setDividerLocation(Panel.HEIGHT_PIXELS);
       }
     }
   }
