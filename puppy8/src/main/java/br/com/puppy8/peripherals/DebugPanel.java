@@ -165,9 +165,10 @@ public final class DebugPanel extends JPanel {
     stackList.setBorder(null);
 
     JScrollPane stackScroll = new JScrollPane(stackList);
-    stackScroll.setPreferredSize(new Dimension(320, 400));
+    stackScroll.setPreferredSize(new Dimension(360, 400));
     stackScroll.setBorder(
-        javax.swing.BorderFactory.createTitledBorder("Call stack (16 slots, innermost first)"));
+        javax.swing.BorderFactory.createTitledBorder(
+            "Call stack (16 frames, innermost first, call>target)"));
 
     JList<String> codeList = new JList<>(codeModel);
     codeList.setFont(MONOSPACED);
@@ -329,8 +330,12 @@ public final class DebugPanel extends JPanel {
       if (row < depth) {
         int callAddress = snapshot[depth - 1 - row];
         int returnAddress = (callAddress + 2) & 0x0FFF;
+        int target = Instruction.decode(readWord(callAddress)).opcode() & 0x0FFF;
         Instruction next = Instruction.decode(readWord(returnAddress));
-        value = String.format("%02d  ret %03X  %s", row + 1, returnAddress, next.mnemonic());
+        value =
+            String.format(
+                "%02d  %03X>%03X  ret %03X  %s",
+                row + 1, callAddress, target, returnAddress, next.mnemonic());
       } else {
         value = placeholder(row + 1);
       }
