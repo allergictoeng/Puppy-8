@@ -7,7 +7,15 @@ import java.awt.Image;
 import javax.swing.JPanel;
 
 public class Panel extends JPanel {
+  public static final int COLUMNS = 64;
+  public static final int ROWS = 32;
   private static final int PIXEL_SIZE = 10;
+
+  /** The display's size at native scale; less room clips it rather than shrinking it. */
+  public static final int WIDTH_PIXELS = COLUMNS * PIXEL_SIZE;
+
+  public static final int HEIGHT_PIXELS = ROWS * PIXEL_SIZE;
+
   private byte[] screen;
 
   public Panel(byte[] screen) {
@@ -33,8 +41,8 @@ public class Panel extends JPanel {
       Color pixelColor = this.screen[i] == 0 ? Color.BLACK : Color.WHITE;
       offGraphics.setColor(pixelColor);
 
-      int positionX = i % 64;
-      int positionY = (int) Math.floor(i / 64);
+      int positionX = i % COLUMNS;
+      int positionY = (int) Math.floor(i / COLUMNS);
 
       offGraphics.fillRect(positionX * PIXEL_SIZE, positionY * PIXEL_SIZE, PIXEL_SIZE, PIXEL_SIZE);
     }

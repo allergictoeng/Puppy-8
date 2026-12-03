@@ -12,6 +12,9 @@ public class Frame extends JFrame {
   private static final int HEIGHT = 350;
   private static final int DEBUG_WIDTH = 1000;
   private static final int DEBUG_STRIP_HEIGHT = 420;
+  private static final int MIN_DEBUG_WIDTH = 640;
+  private static final int MIN_DEBUG_HEIGHT = 240;
+  private static final int DIVIDER_ALLOWANCE = 40;
   private static final String NAME = "Puppy-8";
   private final boolean debugMode;
   private Panel panel;
@@ -44,16 +47,22 @@ public class Frame extends JFrame {
 
       if (debugMode) {
         debugPanel = new DebugPanel();
+        // The display is drawn at a fixed scale, so it clips rather than shrinks: both panes get a
+        // floor, and the strip absorbs every resize so the game keeps its 640x320.
+        this.panel.setMinimumSize(new Dimension(Panel.WIDTH_PIXELS, Panel.HEIGHT_PIXELS));
+        debugPanel.setMinimumSize(new Dimension(MIN_DEBUG_WIDTH, MIN_DEBUG_HEIGHT));
         JSplitPane verticalSplit =
             new JSplitPane(JSplitPane.VERTICAL_SPLIT, this.panel, debugPanel);
-        verticalSplit.setResizeWeight(0.5);
+        verticalSplit.setResizeWeight(1.0);
         verticalSplit.setContinuousLayout(true);
-        verticalSplit.setDividerLocation(0.45);
         add(verticalSplit, BorderLayout.CENTER);
         setPreferredSize(new Dimension(DEBUG_WIDTH, HEIGHT + DEBUG_STRIP_HEIGHT));
-        setMinimumSize(new Dimension(640, HEIGHT + 300));
+        setMinimumSize(
+            new Dimension(
+                Panel.WIDTH_PIXELS, Panel.HEIGHT_PIXELS + MIN_DEBUG_HEIGHT + DIVIDER_ALLOWANCE));
         setResizable(true);
         pack();
+        verticalSplit.setDividerLocation(Panel.HEIGHT_PIXELS);
       } else {
         add(this.panel, BorderLayout.CENTER);
       }
