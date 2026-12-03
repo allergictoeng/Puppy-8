@@ -28,35 +28,60 @@ public class TestHexadecimalKeypad {
   }
 
   @Test
-  @DisplayName("A fresh keypad reports that no key is pressed")
+  @DisplayName("A fresh keypad reports that no key is held")
   public void testStartsWithNoKeyPressed() {
-    assertTrue(keypad.getKeyPressed() == 0x0);
+    assertTrue(keypad.getKeyPressed() == HexadecimaKeypad.NO_KEY);
   }
 
-  @ParameterizedTest(name = "key code {0} maps to keypad value {1}")
+  @ParameterizedTest(name = "physical {2} maps to keypad value {1}")
   @CsvSource({
-    "49, 1", // physical 1
-    "50, 2", // physical 2
-    "81, 5", // physical Q
-    "87, 6", // physical W
-    "69, 7", // physical E
-    "65, 9", // physical A
-    "83, 10", // physical S
-    "88, 14", // physical X
-    "67, 15", // physical C
-    "86, 0" // physical V is not mapped
+    // 1 2 3 C
+    "49, 1, 1",
+    "50, 2, 2",
+    "51, 3, 3",
+    "52, 12, 4",
+    // 4 5 6 D
+    "81, 4, Q",
+    "87, 5, W",
+    "69, 6, E",
+    "82, 13, R",
+    // 7 8 9 E
+    "65, 7, A",
+    "83, 8, S",
+    "68, 9, D",
+    "70, 14, F",
+    // A 0 B F
+    "90, 10, Z",
+    "88, 0, X",
+    "67, 11, C",
+    "86, 15, V"
   })
-  @DisplayName("Physical keys are mapped to their keypad value")
-  public void testKeyPressedMapping(int keyCode, int expectedValue) {
+  @DisplayName("Physical keys send the value the canonical CHIP-8 layout prints on them")
+  public void testKeyPressedMapping(int keyCode, int expectedValue, String physical) {
     keypad.keyPressed(keyEvent(KeyEvent.KEY_PRESSED, keyCode));
     assertTrue(keypad.getKeyPressed() == expectedValue);
   }
 
   @Test
-  @DisplayName("Releasing a key clears the pressed state")
+  @DisplayName("Key 0 is reachable and distinguishable from nothing being held")
+  public void testKeyZeroIsReachable() {
+    keypad.keyPressed(keyEvent(KeyEvent.KEY_PRESSED, KeyEvent.VK_X));
+    assertTrue(keypad.getKeyPressed() == 0x0);
+    assertTrue(keypad.getKeyPressed() != HexadecimaKeypad.NO_KEY);
+  }
+
+  @Test
+  @DisplayName("A key with no keypad meaning reports nothing held")
+  public void testUnmappedKeyReportsNothing() {
+    keypad.keyPressed(keyEvent(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE));
+    assertTrue(keypad.getKeyPressed() == HexadecimaKeypad.NO_KEY);
+  }
+
+  @Test
+  @DisplayName("Releasing a key clears the held state")
   public void testKeyReleasedClearsPressedState() {
     keypad.keyPressed(keyEvent(KeyEvent.KEY_PRESSED, KeyEvent.VK_1));
     keypad.keyReleased(keyEvent(KeyEvent.KEY_RELEASED, KeyEvent.VK_1));
-    assertTrue(keypad.getKeyPressed() == 0x0);
+    assertTrue(keypad.getKeyPressed() == HexadecimaKeypad.NO_KEY);
   }
 }

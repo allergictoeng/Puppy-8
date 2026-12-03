@@ -546,7 +546,8 @@ public sealed interface Instruction
   record SkpVx(int opcode) implements Instruction {
     @Override
     public void execute(CPU cpu) {
-      boolean pressed = cpu.getKeyPressed() == cpu.readInRegister(x());
+      int held = cpu.getKeyPressed();
+      boolean pressed = held >= 0 && held == cpu.readInRegister(x());
       cpu.setProgramCounter(cpu.getProgramCounter() + (pressed ? 4 : 2));
     }
 
@@ -560,7 +561,8 @@ public sealed interface Instruction
   record SknpVx(int opcode) implements Instruction {
     @Override
     public void execute(CPU cpu) {
-      boolean pressed = cpu.getKeyPressed() == cpu.readInRegister(x());
+      int held = cpu.getKeyPressed();
+      boolean pressed = held >= 0 && held == cpu.readInRegister(x());
       cpu.setProgramCounter(cpu.getProgramCounter() + (pressed ? 2 : 4));
     }
 
@@ -589,7 +591,7 @@ public sealed interface Instruction
     @Override
     public void execute(CPU cpu) {
       int key = cpu.getKeyPressed();
-      if (key == 0) {
+      if (key < 0) {
         return;
       }
       cpu.writeInRegister(x(), key);
